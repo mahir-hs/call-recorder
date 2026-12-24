@@ -1,26 +1,65 @@
-# Open Call Recorder
+<p align="center">
+  <a href="https://mahir-hs.github.io/call-recorder/"><img src="docs/img/share.png" alt="Open Call Recorder: Pick up. It’s already recording." width="100%"></a>
+</p>
 
-A free call recorder for Android. It records your calls automatically and keeps them on your phone.
+<p align="center">
+  <a href="https://github.com/mahir-hs/call-recorder/releases/latest/download/open-call-recorder.apk"><img src="https://img.shields.io/badge/Download-APK-ff6b52?style=for-the-badge&logo=android&logoColor=white&labelColor=0d4a3a" alt="Download the APK"></a>
+  <a href="https://mahir-hs.github.io/call-recorder/"><img src="https://img.shields.io/badge/Visit-Website-b5d9f5?style=for-the-badge&labelColor=0d4a3a" alt="Visit the website"></a>
+  <a href="https://github.com/mahir-hs/call-recorder/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mahir-hs/call-recorder/ci.yml?branch=main&style=for-the-badge&labelColor=0d4a3a" alt="Build status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-dcefe5?style=for-the-badge&labelColor=0d4a3a" alt="GPL-3.0 license"></a>
+</p>
 
-- No ads, account, subscription or tracking
-- No internet permission, so the app cannot upload anything
-- One app: no root, computer or helper app
+<p align="center">
+  A free call recorder for Android. It records your calls automatically and keeps them on your phone.
+</p>
 
-**Status: early test version (0.1.0).** It needs testing on real phones. See [What to expect](#what-to-expect).
+<p align="center"><img src="docs/img/wave.svg" alt="" width="100%"></p>
+
+| | |
+|---|---|
+| 📞 **Automatic** | Saves every incoming and outgoing SIM call with the contact’s name |
+| 🔒 **Private** | Has no internet permission, so it can’t upload anything |
+| 🔊 **Lifts quiet voices** | Makes the other person louder when they sound faint |
+| 🛟 **Crash-safe** | Keeps what was recorded if Android closes the app mid-call, then carries on |
+| 🆓 **Really free** | No ads, account, subscription or tracking |
+| 📱 **One small app** | 1.3 MB. No root, computer or helper app |
+
+> [!NOTE]
+> This is an early version, tested on an Android 16 emulator and not yet on real phones. [Tell us how it works on yours](#help-by-testing-your-phone).
+
+## See it
+
+<p align="center">
+  <img src="docs/img/list.webp" alt="List of recorded calls" width="31%">
+  <img src="docs/img/player.webp" alt="Playing a recording" width="31%">
+  <img src="docs/img/setup.webp" alt="Setup screen" width="31%">
+</p>
 
 ## Install
 
-1. [Download `open-call-recorder.apk`](https://github.com/mahir-hs/call-recorder/releases/latest/download/open-call-recorder.apk) on your phone and open it (Android 8 or newer).
-2. Open the app and follow the three setup steps: permissions, the accessibility switch, and battery saving.
-3. Make a test call and listen to it.
+1. On your phone, [download `open-call-recorder.apk`](https://github.com/mahir-hs/call-recorder/releases/latest/download/open-call-recorder.apk) (Android 8 or newer).
+2. Open it. If Android asks, allow your browser to install apps.
+3. In the app, allow the permissions.
+4. Turn on the accessibility switch for Open Call Recorder.
+5. Allow it to keep running, then make a test call.
 
-If the accessibility switch is greyed out, tap it once, then open the app's **App info**, choose **⋮ > Allow restricted settings**, and try again. Android 13 and newer do this for apps installed outside an app store.
+There’s a [guide with pictures](https://mahir-hs.github.io/call-recorder/#install) on the website.
 
-### Why does it need the accessibility switch?
+<details>
+<summary><b>The accessibility switch is greyed out</b></summary>
+<br>
+
+Tap it once, then open the app’s **App info**, choose **⋮ > Allow restricted settings**, and try again. Android 13 and newer do this for apps installed outside an app store.
+</details>
+
+<details>
+<summary><b>Why does it need the accessibility switch?</b></summary>
+<br>
 
 Android silences the microphone for ordinary apps during a call, but not for accessibility services. The app uses the switch only for that. It subscribes to no accessibility events and cannot read the screen: see [call_service.xml](app/src/main/res/xml/call_service.xml).
+</details>
 
-## What to expect
+## What to expect from the sound
 
 Since Android 10, only apps built into the phone can record the call itself. Every other app, including this one, records through the microphone.
 
@@ -80,4 +119,4 @@ Set `versionCode` and `versionName` in `app/build.gradle.kts`, update `.github/r
 
 ## License
 
-[GNU GPL 3.0](LICENSE). If you distribute a modified version, you must share its source under the same license.
+[GNU GPL 3.0](LICENSE). If you distribute a modified version, you must share its source under the same license. The website’s fonts, Unbounded and Onest, are under the SIL Open Font License.

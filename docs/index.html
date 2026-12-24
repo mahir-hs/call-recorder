@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open Call Recorder: free call recording for Android</title>
+<meta name="description" content="Records your calls automatically and keeps them on your Android phone. Free, open source, no ads, no account, no internet access.">
+<meta name="theme-color" content="#0d4a3a">
+<meta property="og:title" content="Open Call Recorder">
+<meta property="og:description" content="Records your calls automatically and keeps them on your phone. Free and open source.">
+<meta property="og:image" content="https://mahir-hs.github.io/call-recorder/img/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#install">Skip to install steps</a>
+
+<header class="hero" id="hero">
+  <canvas id="cord" aria-hidden="true"></canvas>
+  <nav aria-label="Main">
+    <a class="brand" href="#hero"><img src="icon.svg" alt="" width="36" height="36">Open Call Recorder</a>
+    <a class="hide" href="#install">How to install</a>
+    <a class="hide" href="https://github.com/mahir-hs/call-recorder">Source code</a>
+  </nav>
+  <div class="pitch">
+    <h1>Pick up.<br>It’s already recording.</h1>
+    <p>Open Call Recorder saves your phone calls automatically and keeps them on your Android phone. No ads, no account, no subscription.</p>
+    <a class="button" href="https://github.com/mahir-hs/call-recorder/releases/latest/download/open-call-recorder.apk">Download for Android</a>
+    <small>Free and open source. 1.3 MB, for Android 8 or newer.</small>
+  </div>
+  <div class="handset" id="handset" aria-hidden="true">
+    <svg viewBox="0 0 96 270"><path d="M34 40C66 78 66 192 34 230" fill="none" stroke="#ff6b52" stroke-width="42" stroke-linecap="round"/><path d="M58 72C72 110 72 160 58 198" fill="none" stroke="#ff9c89" stroke-width="7" stroke-linecap="round"/><rect x="0" y="10" width="62" height="70" rx="24" fill="#ff6b52"/><rect x="0" y="190" width="62" height="70" rx="24" fill="#ff6b52"/><rect x="-10" y="18" width="20" height="54" rx="9" fill="#d94a32"/><rect x="-10" y="198" width="20" height="54" rx="9" fill="#d94a32"/><g fill="#7d2415"><circle cx="0" cy="34" r="2.6"/><circle cx="0" cy="45" r="2.6"/><circle cx="0" cy="56" r="2.6"/><circle cx="0" cy="214" r="2.6"/><circle cx="0" cy="225" r="2.6"/><circle cx="0" cy="236" r="2.6"/></g></svg>
+  </div>
+</header>
+
+<main>
+<section class="voices" aria-labelledby="v">
+  <h2 id="v">Two people talk.<br>How much of each do you get?</h2>
+  <p>Android only lets apps record calls through the microphone, so the way you hold the call matters. Switch between them to see what to expect.</p>
+  <div class="scope">
+    <canvas id="wave" role="img" aria-label="Animated sound waves for you and the other person"></canvas>
+    <div class="controls">
+      <button class="rec" id="rec" type="button" aria-pressed="false"><i></i><span>Start the demo</span></button>
+      <fieldset><legend>Call is on</legend>
+        <label><input type="radio" name="via" value="speaker" checked><span>Speaker</span></label>
+        <label><input type="radio" name="via" value="ear"><span>At your ear</span></label>
+        <label><input type="radio" name="via" value="buds"><span>Earphones</span></label>
+      </fieldset>
+    </div>
+    <p class="verdict" id="verdict" aria-live="polite">On speaker, both voices are usually clear.</p>
+  </div>
+</section>
+
+<section class="app" aria-labelledby="a">
+  <div>
+    <h2 id="a">Your calls go nowhere unless you share them</h2>
+    <ul>
+      <li><strong>No internet permission</strong>Android itself blocks the app from going online, so it can’t upload your recordings.</li>
+      <li><strong>Every SIM call, by itself</strong>Incoming and outgoing calls are saved with the contact’s name.</li>
+      <li><strong>Lifts quiet voices</strong>The other person is made louder when the microphone hears them faintly.</li>
+      <li><strong>Holds on if it’s interrupted</strong>If Android closes the app during a call, what was recorded is kept and recording picks up again.</li>
+    </ul>
+  </div>
+  <div class="pair">
+    <div class="screen"><img src="img/list.webp" alt="List of recorded calls with names, times and lengths" width="640" height="1227" loading="lazy"></div>
+    <div class="screen"><img src="img/player.webp" alt="A recording open in the player, with its sound wave" width="640" height="847" loading="lazy"></div>
+  </div>
+</section>
+
+<section class="install" id="install" aria-labelledby="i">
+  <h2 id="i">Install it in five steps</h2>
+  <p>It isn’t on the Play Store, so Android asks a few extra questions the first time.</p>
+  <div class="line" id="line">
+    <svg id="coil" aria-hidden="true"><path fill="none" stroke="#ff6b52" stroke-width="7" stroke-linecap="round"/></svg>
+    <ol>
+      <li><div><h3><b>1</b>Download the app</h3><p>On your phone, <a href="https://github.com/mahir-hs/call-recorder/releases/latest/download/open-call-recorder.apk">download open-call-recorder.apk</a>. If your browser warns you about APK files, choose to keep it.</p></div>
+        <figure><div class="mock" aria-hidden="true"><div class="row"><img src="icon.svg" alt=""><div>open-call-recorder.apk<div class="bar"><i></i></div></div></div></div><figcaption>The file is only 1.3 MB</figcaption></figure></li>
+      <li><div><h3><b>2</b>Let your browser install it</h3><p>Open the downloaded file. Android asks whether your browser may install apps. Tap Settings, turn on “Allow from this source”, go back and tap Install.</p></div>
+        <figure><div class="mock" aria-hidden="true"><div class="row on"><div>Allow from this source<small>Your browser</small></div><span class="sw"></span></div></div><figcaption>You can turn this off again afterwards</figcaption></figure></li>
+      <li><div><h3><b>3</b>Allow permissions</h3><p>Open the app and tap Allow. It needs the microphone and phone to record. Call log and contacts are there to show who called.</p></div>
+        <figure><div class="shot"><img src="img/setup.webp" alt="The app’s setup screen, listing permissions, the accessibility switch and battery" width="640" height="1004" loading="lazy"></div><figcaption>The app’s setup screen</figcaption></figure></li>
+      <li><div><h3><b>4</b>Turn on the accessibility switch</h3><p>Tap Open settings, choose Open Call Recorder and turn it on. Android mutes the microphone during calls without it. The app can’t read your screen.</p><p class="tip"><strong>Switch greyed out?</strong> Tap it once, go back, and open App info. Tap the ⋮ menu, choose “Allow restricted settings”, then try again.</p></div>
+        <figure><div class="mock" aria-hidden="true"><div class="row on"><img src="icon.svg" alt=""><div>Open Call Recorder<small>Records your phone calls</small></div><span class="sw"></span></div></div><figcaption>Under Settings, then Accessibility</figcaption></figure></li>
+      <li><div><h3><b>5</b>Make a test call</h3><p>Allow “Keep it running”, then call someone. Try it at your ear and on speaker, and play both back. The app asks if you can hear both voices and tries another microphone mode if you can’t.</p></div>
+        <figure><div class="shot"><img src="img/recording.webp" alt="Notification during a call that says Recording call" width="640" height="444" loading="lazy"></div><figcaption>You’ll see this during a call</figcaption></figure></li>
+    </ol>
+  </div>
+</section>
+</main>
+
+<section class="end" aria-labelledby="d">
+  <h2 id="d">Next call, saved.</h2>
+  <p>This is an early version that needs testing on real phones. If the other person sounds faint, <a href="https://github.com/mahir-hs/call-recorder/issues">tell us your phone model</a>. In some places you must tell the other person you’re recording, so check your local rules.</p>
+  <a class="button" href="https://github.com/mahir-hs/call-recorder/releases/latest/download/open-call-recorder.apk">Download for Android</a>
+  <footer><span>Open Call Recorder, GPL-3.0</span><a href="https://github.com/mahir-hs/call-recorder">Source code</a><a href="https://github.com/mahir-hs/call-recorder/releases">All versions</a><a href="https://github.com/mahir-hs/call-recorder/issues">Report a problem</a></footer>
+</section>
+<script src="page.js"></script>
+</body>
+</html>
