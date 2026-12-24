@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/mahir-hs/call-recorder/releases/latest/download/open-call-recorder.apk"><img src="https://img.shields.io/badge/Download-APK-ff6b52?style=for-the-badge&logo=android&logoColor=white&labelColor=0d4a3a" alt="Download the APK"></a>
+  <a href="https://github.com/mahir-hs/call-recorder/releases"><img src="https://img.shields.io/github/downloads/mahir-hs/call-recorder/open-call-recorder.apk?style=for-the-badge&label=Downloads&color=ff6b52&labelColor=0d4a3a" alt="Total downloads"></a>
   <a href="https://mahir-hs.github.io/call-recorder/"><img src="https://img.shields.io/badge/Visit-Website-b5d9f5?style=for-the-badge&labelColor=0d4a3a" alt="Visit the website"></a>
   <a href="https://github.com/mahir-hs/call-recorder/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mahir-hs/call-recorder/ci.yml?branch=main&style=for-the-badge&labelColor=0d4a3a" alt="Build status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-dcefe5?style=for-the-badge&labelColor=0d4a3a" alt="GPL-3.0 license"></a>

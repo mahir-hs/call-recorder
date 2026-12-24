@@ -82,6 +82,7 @@ figure{justify-self:center;width:100%}figcaption{margin-top:12px;font-size:.92re
 .end .button{background:var(--ink);color:#fff}
 footer{display:flex;flex-wrap:wrap;gap:12px 32px;margin-top:clamp(72px,10vw,130px)}
 footer span{margin-right:auto}
+.end .note{margin:20px 0 0;font-size:.92rem}
 
 @media(max-width:820px){
  nav a.hide{display:none}
