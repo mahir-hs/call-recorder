@@ -6,6 +6,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,7 +33,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { SETUP, LIST, PLAYER, SETTINGS, PEOPLE }
+private enum class Screen(val depth: Int) { LIST(0), PLAYER(1), SETTINGS(1), SETUP(2), PEOPLE(2) }
 
 @Composable
 private fun AppScreens() {
@@ -41,30 +47,40 @@ private fun AppScreens() {
         if (screen == Screen.PEOPLE) screen = Screen.SETTINGS else toList()
     }
 
-    when (screen) {
-        Screen.SETUP -> SetupScreen(onDone = {
-            Prefs.setupSeen = true
-            toList()
-        })
-        Screen.LIST -> RecordingsScreen(
-            recordings = recordings,
-            onOpen = {
-                openId = it.id
-                screen = Screen.PLAYER
-            },
-            onSettings = { screen = Screen.SETTINGS },
-            onSetup = { screen = Screen.SETUP },
-        )
-        Screen.PLAYER -> recordings?.let { all ->
-            val recording = all.firstOrNull { it.id == openId }
-            if (recording == null) toList() else PlayerScreen(recording, onBack = toList)
+    AnimatedContent(
+        screen,
+        transitionSpec = {
+            // Deeper screens come in from the right, and leave the same way.
+            val way = if (targetState.depth >= initialState.depth) 1 else -1
+            fadeIn(tween(220)) + slideInHorizontally(tween(260)) { way * it / 12 } togetherWith fadeOut(tween(120))
+        },
+        label = "screen",
+    ) { shown ->
+        when (shown) {
+            Screen.SETUP -> SetupScreen(onDone = {
+                Prefs.setupSeen = true
+                toList()
+            })
+            Screen.LIST -> RecordingsScreen(
+                recordings = recordings,
+                onOpen = {
+                    openId = it.id
+                    screen = Screen.PLAYER
+                },
+                onSettings = { screen = Screen.SETTINGS },
+                onSetup = { screen = Screen.SETUP },
+            )
+            Screen.PLAYER -> recordings?.let { all ->
+                val recording = all.firstOrNull { it.id == openId }
+                if (recording == null) toList() else PlayerScreen(recording, onBack = toList)
+            }
+            Screen.SETTINGS -> SettingsScreen(
+                usedBytes = recordings.orEmpty().sumOf { it.file.length() },
+                onBack = toList,
+                onPeople = { screen = Screen.PEOPLE },
+                onSetup = { screen = Screen.SETUP },
+            )
+            Screen.PEOPLE -> PeopleScreen(onBack = { screen = Screen.SETTINGS })
         }
-        Screen.SETTINGS -> SettingsScreen(
-            usedBytes = recordings.orEmpty().sumOf { it.file.length() },
-            onBack = toList,
-            onPeople = { screen = Screen.PEOPLE },
-            onSetup = { screen = Screen.SETUP },
-        )
-        Screen.PEOPLE -> PeopleScreen(onBack = { screen = Screen.SETTINGS })
     }
 }

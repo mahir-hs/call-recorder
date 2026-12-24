@@ -1,16 +1,20 @@
 package dev.opencallrecorder.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,15 +49,17 @@ fun PeopleScreen(onBack: () -> Unit) {
         value = chosen.filter { old -> contacts.none { it.name == old.name } } + contacts
     }
 
-    Scaffold(topBar = { BackBar(stringResource(R.string.choose_people), onBack) }) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
+        ScreenTitle(stringResource(R.string.choose_people), onBack)
+        Column(Modifier.fillMaxSize()) {
             val all = people ?: return@Column
             if (all.isEmpty()) {
-                Text(stringResource(R.string.no_contacts), Modifier.padding(20.dp), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.no_contacts), Modifier.padding(Edge), style = MaterialTheme.typography.bodyLarge)
                 return@Column
             }
-            SearchField(query, R.string.search_people) { query = it }
-            LazyColumn(Modifier.fillMaxSize()) {
+            SearchField(query, hint = R.string.search_people) { query = it }
+            val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottom + 24.dp)) {
                 items(all.filter { it.name.contains(query.trim(), ignoreCase = true) }, key = { it.name }) { person ->
                     PersonRow(person, chosen.any { it.name == person.name }) { on ->
                         chosen = if (on) chosen + person else chosen.filterNot { it.name == person.name }
@@ -69,10 +75,12 @@ fun PeopleScreen(onBack: () -> Unit) {
 private fun PersonRow(person: Person, checked: Boolean, onChange: (Boolean) -> Unit) = Row(
     Modifier.fillMaxWidth()
         .toggleable(checked, role = Role.Checkbox, onValueChange = onChange)
-        .padding(horizontal = 20.dp, vertical = 10.dp),
+        .padding(horizontal = Edge, vertical = 11.dp),
+    horizontalArrangement = Arrangement.spacedBy(16.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Column(Modifier.weight(1f).padding(end = 16.dp)) {
+    Avatar(person.name, size = 44.dp)
+    Column(Modifier.weight(1f)) {
         Text(person.name, style = MaterialTheme.typography.bodyLarge)
         Text(
             person.numbers.first(),

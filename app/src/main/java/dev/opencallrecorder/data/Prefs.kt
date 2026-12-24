@@ -6,6 +6,8 @@ import androidx.core.content.edit
 import dev.opencallrecorder.CallTracker
 import dev.opencallrecorder.audio.AudioSources
 import dev.opencallrecorder.audio.Quality
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 object Prefs {
     private lateinit var prefs: SharedPreferences
@@ -14,11 +16,27 @@ object Prefs {
     fun init(context: Context) {
         prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         knownSource = AudioSources.knownForThisPhone(context)
+        _look.value = Look.entries.firstOrNull { it.name == prefs.getString("look", null) } ?: Look.PHONE
     }
 
     var recordAutomatically: Boolean
         get() = prefs.getBoolean("auto", true)
         set(value) = prefs.edit { putBoolean("auto", value) }
+
+    enum class Look { PHONE, LIGHT, DARK }
+
+    private val _look = MutableStateFlow(Look.PHONE)
+    val look: StateFlow<Look> = _look
+
+    fun setLook(value: Look) {
+        prefs.edit { putString("look", value.name) }
+        _look.value = value
+    }
+
+    /** Also save every recording where file managers and music apps can see it. */
+    var folderCopy: Boolean
+        get() = prefs.getBoolean("folder_copy", false)
+        set(value) = prefs.edit { putBoolean("folder_copy", value) }
 
     /** Also record internet calls, such as WhatsApp's. */
     var recordApps: Boolean

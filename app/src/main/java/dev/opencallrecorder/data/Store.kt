@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import android.os.Build
 import android.util.Log
 import dev.opencallrecorder.CallTracker
 import dev.opencallrecorder.audio.CallRecorder
@@ -142,7 +143,20 @@ object Store {
         }
         db.update("recordings", values, "started_at = ?", key)
         raw.delete()
+        copyToFolder(startedAt, target)
         return true
+    }
+
+    /** The recording itself is already safe, so a failed copy is only logged. */
+    private fun copyToFolder(startedAt: Long, file: File) {
+        if (Build.VERSION.SDK_INT < 29 || !Prefs.folderCopy) return
+        val title = db.rawQuery("SELECT name, number, app FROM recordings WHERE started_at = ?", arrayOf(startedAt.toString()))
+            .use { c -> c.map { row -> (0..2).firstNotNullOfOrNull { row.getString(it)?.takeIf(String::isNotBlank) } } }.firstOrNull()
+        try {
+            PhoneFolder.copy(app, file, title ?: "Call", startedAt)
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not copy to the phone's folder", e)
+        }
     }
 
     private fun number(startedAt: Long): String? {

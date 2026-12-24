@@ -13,6 +13,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.ByteOrder
+import kotlin.math.abs
 
 enum class Quality(val sampleRate: Int, val bitRate: Int) {
     SMALL(16000, 32000),
@@ -88,6 +89,7 @@ class CallRecorder(
                         }
                         boost?.process(pcm, count)
                         waveform.add(pcm, count)
+                        level = (0 until count).maxOf { abs(pcm[it].toInt()) } shr 7
                         encoder.write(pcm, count)
                     }
 
@@ -211,10 +213,15 @@ class CallRecorder(
         }
     }
 
-    private companion object {
-        const val TAG = "CallRecorder"
-        const val CHUNK = 1024
-        const val MUTED_SECONDS = 2
-        const val SILENCE_SECONDS = 4
+    companion object {
+        /** How loud the call being recorded is right now, from 0 to 255. */
+        @Volatile
+        var level = 0
+            private set
+
+        private const val TAG = "CallRecorder"
+        private const val CHUNK = 1024
+        private const val MUTED_SECONDS = 2
+        private const val SILENCE_SECONDS = 4
     }
 }

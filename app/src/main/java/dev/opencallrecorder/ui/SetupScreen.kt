@@ -14,37 +14,44 @@ import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.net.toUri
@@ -90,7 +97,6 @@ fun rememberSetupState(): SetupState {
 private fun Context.isGranted(permission: String) =
     checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SetupScreen(onDone: () -> Unit) {
     val context = LocalContext.current
@@ -102,82 +108,102 @@ fun SetupScreen(onDone: () -> Unit) {
         blocked = activity != null && result.any { (name, granted) -> !granted && !activity.canAskAgain(name) }
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.setup)) }) }) { padding ->
-        Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(R.string.setup_intro), style = MaterialTheme.typography.bodyLarge)
-            Spacer(Modifier.height(4.dp))
+    val brandScreen = autostartScreens[Build.MANUFACTURER.lowercase()]
+    val current = listOf(state.allGranted, state.serviceOn, state.batteryOk).indexOf(false)
+    Column(Modifier.fillMaxSize()) {
+        ScreenTitle(stringResource(if (current < 0) R.string.setup_ready else R.string.setup_title))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Edge)) {
+            Note(stringResource(R.string.setup_intro), MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(32.dp))
 
-            Step(stringResource(R.string.step_permissions), state.allGranted) {
+            Step(1, stringResource(R.string.step_permissions), state.allGranted, current == 0) {
                 Note(stringResource(R.string.step_permissions_text))
                 Button(onClick = { if (blocked) context.openAppInfo() else askPermissions.launch(wanted.toTypedArray()) }) {
                     Text(stringResource(if (blocked) R.string.open_app_info else R.string.allow))
                 }
             }
-
-            Step(stringResource(R.string.step_service), state.serviceOn) {
+            Step(2, stringResource(R.string.step_service), state.serviceOn, current == 1) {
                 Note(stringResource(R.string.step_service_text))
                 Button(onClick = { context.open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
                     Text(stringResource(R.string.open_settings))
                 }
                 if (Build.VERSION.SDK_INT >= 33) {
                     Note(stringResource(R.string.step_service_restricted))
-                    TextButton(onClick = { context.openAppInfo() }) { Text(stringResource(R.string.open_app_info)) }
+                    TextButton(onClick = { context.openAppInfo() }, contentPadding = PaddingValues(0.dp)) {
+                        Text(stringResource(R.string.open_app_info))
+                    }
                 }
             }
-
-            Step(stringResource(R.string.step_battery), state.batteryOk) {
+            Step(3, stringResource(R.string.step_battery), state.batteryOk, current == 2, last = true) {
                 Note(stringResource(R.string.step_battery_text))
                 Button(onClick = { context.askToIgnoreBatterySaving() }) { Text(stringResource(R.string.allow)) }
             }
-            autostartScreens[Build.MANUFACTURER.lowercase()]?.let { screen ->
+            brandScreen?.let { screen ->
                 Note(stringResource(R.string.step_battery_brand, Build.MANUFACTURER.replaceFirstChar { it.uppercase() }))
-                TextButton(onClick = { context.open(Intent().setComponent(screen)) }) {
+                TextButton(onClick = { context.open(Intent().setComponent(screen)) }, contentPadding = PaddingValues(0.dp)) {
                     Text(stringResource(R.string.autostart))
                 }
             }
 
-            Spacer(Modifier.height(4.dp))
-            Text(stringResource(R.string.test_title), style = MaterialTheme.typography.titleMedium)
-            Note(stringResource(R.string.test_text))
-            Note(stringResource(R.string.law_text))
             if (state.ready) {
-                Button(onClick = onDone, Modifier.fillMaxWidth()) { Text(stringResource(R.string.done)) }
-            } else {
-                TextButton(onClick = onDone, Modifier.fillMaxWidth()) { Text(stringResource(R.string.skip)) }
+                Text(stringResource(R.string.test_title), Modifier.padding(top = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.titleMedium)
+                Note(stringResource(R.string.test_text))
+                Spacer(Modifier.height(12.dp))
             }
-            Spacer(Modifier.height(16.dp))
+            Note(stringResource(R.string.law_text))
+            Spacer(Modifier.height(24.dp))
+        }
+        val wide = Modifier.navigationBarsPadding().fillMaxWidth().padding(horizontal = Edge, vertical = 12.dp).height(56.dp)
+        if (state.ready) {
+            Button(onClick = onDone, wide) { Text(stringResource(R.string.done)) }
+        } else {
+            TextButton(onClick = onDone, wide) { Text(stringResource(R.string.skip)) }
+        }
+    }
+}
+
+/** Only the step to do now is open. Tapping another unfinished one opens it too. */
+@Composable
+private fun Step(number: Int, title: String, done: Boolean, current: Boolean, last: Boolean = false, content: @Composable () -> Unit) {
+    var opened by rememberSaveable { mutableStateOf(false) }
+    val open = !done && (current || opened)
+    val line = MaterialTheme.colorScheme.outlineVariant
+    val filled = done || current
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable(
+            enabled = !done && !current, interactionSource = null, indication = null,
+        ) { opened = !opened },
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.size(36.dp).background(if (filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                val tint = if (filled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                if (done) {
+                    Icon(painterResource(R.drawable.ic_check), stringResource(R.string.step_done), Modifier.size(20.dp), tint = tint)
+                } else {
+                    Text(number.toString(), style = MaterialTheme.typography.titleSmall, color = tint)
+                }
+            }
+            if (!last) Box(Modifier.padding(vertical = 6.dp).width(2.dp).weight(1f).background(line, CircleShape))
+        }
+        Column(Modifier.weight(1f).padding(top = 6.dp, bottom = 30.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (filled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (open) content()
         }
     }
 }
 
 @Composable
-private fun Step(title: String, done: Boolean, content: @Composable () -> Unit) = Surface(
-    Modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(16.dp),
-    color = MaterialTheme.colorScheme.surfaceContainerLow,
-) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            if (done) {
-                Icon(
-                    painterResource(R.drawable.ic_check),
-                    stringResource(R.string.step_done),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
-        }
-        if (!done) content()
-    }
-}
-
-@Composable
-private fun Note(text: String) = Text(
+private fun Note(text: String, style: TextStyle = MaterialTheme.typography.bodyMedium) = Text(
     text,
-    style = MaterialTheme.typography.bodyMedium,
+    style = style,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
 )
 

@@ -22,6 +22,11 @@
     <!-- Recordings -->
     <string name="recordings">Recordings</string>
     <string name="search">Search name, number or app</string>
+    <string name="close_search">Close search</string>
+    <plurals name="calls_saved">
+        <item quantity="one">%1$d call saved on this phone</item>
+        <item quantity="other">%1$d calls saved on this phone</item>
+    </plurals>
     <string name="clear_search">Clear search</string>
     <string name="settings">Settings</string>
     <string name="today">Today</string>
@@ -46,6 +51,10 @@
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="position">Playback position</string>
+    <string name="more">More options</string>
+    <string name="back_ten">Back 10 seconds</string>
+    <string name="forward_ten">Forward 10 seconds</string>
+    <string name="speed">Playback speed</string>
     <string name="share">Share</string>
     <string name="save_copy">Save a copy</string>
     <string name="delete">Delete</string>
@@ -64,7 +73,10 @@
 
     <!-- Setup -->
     <string name="setup">Setup</string>
-    <string name="setup_intro">Three steps, then your calls are recorded on this phone. Nothing leaves it: the app has no internet access.</string>
+    <string name="setup_title">Let’s set it up</string>
+    <string name="setup_ready">You’re all set</string>
+    <string name="setup_row">Permissions and background access</string>
+    <string name="setup_intro">Your calls are recorded on this phone and stay on it. The app has no internet access.</string>
     <string name="step_permissions">Allow permissions</string>
     <string name="step_permissions_text">Microphone and phone are needed to record. Call log and contacts show who the call was with.</string>
     <string name="allow">Allow</string>
@@ -78,7 +90,7 @@
     <string name="step_battery_brand">%1$s phones also have their own autostart setting. Allow Open Call Recorder there too.</string>
     <string name="autostart">Open autostart</string>
     <string name="step_done">Done</string>
-    <string name="test_title">Then make a test call</string>
+    <string name="test_title">Make a test call</string>
     <string name="test_text">Talk for a few seconds with the phone at your ear, then again on speaker. Open the recording and check that you hear both voices. Android limits what apps can hear, so on some phones the other person is quiet unless the speaker is on.</string>
     <string name="law_text">In some places you must tell the other person that you are recording. Check the rules where you live.</string>
     <string name="done">Go to recordings</string>
@@ -89,9 +101,22 @@
     <string name="record_automatically_text">When off, a notification lets you record a call by hand.</string>
     <string name="record_apps">Record internet calls</string>
     <string name="record_apps_text">WhatsApp, Messenger, Instagram and other apps.</string>
+    <string name="sound">Sound</string>
+    <string name="where_kept">Where recordings are kept</string>
+    <string name="in_app">In this app</string>
+    <string name="in_app_text">%1$s used. Other apps cannot open them, and uninstalling deletes them.</string>
+    <string name="folder_copy">Also save to a phone folder</string>
+    <string name="folder_copy_text">New recordings are copied to %1$s. Other apps can open these, and they stay after uninstalling.</string>
+    <string name="app">App</string>
+    <string name="updates">Get the latest version</string>
+    <string name="updates_text">You have %1$s. Opens your browser.</string>
+    <string name="look">Theme</string>
+    <string name="look_phone">Same as phone</string>
+    <string name="look_light">Light</string>
+    <string name="look_dark">Dark</string>
     <string name="who">Who to record</string>
     <string name="who_everyone">Everyone</string>
-    <string name="who_chosen">Only people I choose</string>
+    <string name="who_chosen">People I choose</string>
     <string name="who_note">For anyone else, or when your phone does not say who it is, a notification lets you record the call by hand.</string>
     <string name="choose_people">Choose people</string>
     <plurals name="people_chosen">
@@ -113,7 +138,5 @@
     <string name="source_mic">Standard</string>
     <string name="source_communication">Voice chat</string>
     <string name="source_camcorder">Video</string>
-    <string name="storage_used">Storage used</string>
-    <string name="storage_note">Uninstalling the app deletes its recordings. Save a copy of any you want to keep.</string>
-    <string name="about">Version %1$s. Free software under the GNU GPL 3.0.</string>
+    <string name="about">Free software under the GNU GPL 3.0.</string>
 </resources>

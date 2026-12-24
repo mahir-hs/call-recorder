@@ -2,18 +2,29 @@ package dev.opencallrecorder.ui
 
 import android.media.MediaRecorder.AudioSource
 import android.text.format.Formatter
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,93 +35,131 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.opencallrecorder.BuildConfig
 import dev.opencallrecorder.CallService
 import dev.opencallrecorder.R
 import dev.opencallrecorder.audio.AudioSources
 import dev.opencallrecorder.audio.Quality
+import dev.opencallrecorder.data.PhoneFolder
 import dev.opencallrecorder.data.Prefs
 
 @Composable
 fun SettingsScreen(usedBytes: Long, onBack: () -> Unit, onPeople: () -> Unit, onSetup: () -> Unit) {
+    val context = LocalContext.current
     var auto by remember { mutableStateOf(Prefs.recordAutomatically) }
     var apps by remember { mutableStateOf(Prefs.recordApps) }
     var onlyChosen by remember { mutableStateOf(Prefs.onlyChosen) }
-    val chosen = remember { Prefs.chosen.size }
-    val context = LocalContext.current
     var boost by remember { mutableStateOf(Prefs.boost) }
     var quality by remember { mutableStateOf(Prefs.quality) }
     var source by remember { mutableStateOf(Prefs.source) }
+    var folderCopy by remember { mutableStateOf(Prefs.folderCopy) }
+    val look by Prefs.look.collectAsStateWithLifecycle()
+    val chosen = remember { Prefs.chosen.size }
 
-    Scaffold(topBar = { BackBar(stringResource(R.string.settings), onBack) }) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
-            Toggle(R.string.record_automatically, R.string.record_automatically_text, auto) {
-                auto = it
-                Prefs.recordAutomatically = it
-            }
-            Toggle(R.string.record_apps, R.string.record_apps_text, apps) {
-                apps = it
-                Prefs.recordApps = it
-                CallService.settingsChanged(context)
-            }
-            Toggle(R.string.boost, R.string.boost_text, boost) {
-                boost = it
-                Prefs.boost = it
-            }
-
-            Header(stringResource(R.string.who))
-            Choice(stringResource(R.string.who_everyone), !onlyChosen) {
-                onlyChosen = false
-                Prefs.onlyChosen = false
-            }
-            Choice(stringResource(R.string.who_chosen), onlyChosen) {
-                onlyChosen = true
-                Prefs.onlyChosen = true
-            }
-            if (onlyChosen) {
-                Detail(pluralStringResource(R.plurals.people_chosen, chosen, chosen))
-                TextButton(onClick = onPeople, Modifier.padding(horizontal = 8.dp)) { Text(stringResource(R.string.choose_people)) }
-                Detail(stringResource(R.string.who_note))
-            }
-
-            Header(stringResource(R.string.quality))
-            Choice(stringResource(R.string.quality_clear), quality == Quality.CLEAR) {
-                quality = Quality.CLEAR
-                Prefs.quality = quality
-            }
-            Choice(stringResource(R.string.quality_small), quality == Quality.SMALL) {
-                quality = Quality.SMALL
-                Prefs.quality = quality
-            }
-
-            Header(stringResource(R.string.source))
-            Detail(stringResource(R.string.source_text))
-            (listOf<Int?>(null) + AudioSources.candidates()).forEach { option ->
-                Choice(stringResource(sourceName(option)), source == option) {
-                    source = option
-                    Prefs.source = option
+    Column(Modifier.fillMaxSize()) {
+        ScreenTitle(stringResource(R.string.settings), onBack)
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp)) {
+            Group {
+                Toggle(R.string.record_automatically, R.string.record_automatically_text, auto) {
+                    auto = it
+                    Prefs.recordAutomatically = it
+                }
+                Toggle(R.string.record_apps, R.string.record_apps_text, apps) {
+                    apps = it
+                    Prefs.recordApps = it
+                    CallService.settingsChanged(context)
                 }
             }
 
-            Header(stringResource(R.string.storage_used))
-            Text(
-                Formatter.formatShortFileSize(context, usedBytes),
-                Modifier.padding(horizontal = 20.dp),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Detail(stringResource(R.string.storage_note))
-
-            TextButton(onClick = onSetup, Modifier.padding(horizontal = 8.dp, vertical = 12.dp)) {
-                Text(stringResource(R.string.setup))
+            Header(R.string.who)
+            Group {
+                Segments(listOf(R.string.who_everyone, R.string.who_chosen), if (onlyChosen) 1 else 0) {
+                    onlyChosen = it == 1
+                    Prefs.onlyChosen = onlyChosen
+                }
+                AnimatedVisibility(onlyChosen) {
+                    Column {
+                        LinkRow(stringResource(R.string.choose_people), pluralStringResource(R.plurals.people_chosen, chosen, chosen), onPeople)
+                        Text(
+                            stringResource(R.string.who_note),
+                            Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
-            Detail(stringResource(R.string.about, BuildConfig.VERSION_NAME))
+
+            Header(R.string.sound)
+            Group {
+                Toggle(R.string.boost, R.string.boost_text, boost) {
+                    boost = it
+                    Prefs.boost = it
+                }
+                ChoiceRow(R.string.quality, null, Quality.entries.toList(), quality, ::qualityName) {
+                    quality = it
+                    Prefs.quality = it
+                }
+                ChoiceRow(R.string.source, R.string.source_text, listOf<Int?>(null) + AudioSources.candidates(), source, ::sourceName) {
+                    source = it
+                    Prefs.source = it
+                }
+            }
+
+            Header(R.string.where_kept)
+            Group {
+                TwoLines(
+                    stringResource(R.string.in_app),
+                    stringResource(R.string.in_app_text, Formatter.formatShortFileSize(context, usedBytes)),
+                    Modifier.padding(20.dp, 14.dp),
+                )
+                if (PhoneFolder.available) {
+                    Toggle(stringResource(R.string.folder_copy), stringResource(R.string.folder_copy_text, PhoneFolder.path), folderCopy) {
+                        folderCopy = it
+                        Prefs.folderCopy = it
+                    }
+                }
+            }
+
+            Header(R.string.app)
+            Group {
+                ChoiceRow(R.string.look, null, Prefs.Look.entries.toList(), look, ::lookName, Prefs::setLook)
+                LinkRow(stringResource(R.string.setup), stringResource(R.string.setup_row), onSetup)
+                val browser = LocalUriHandler.current
+                LinkRow(stringResource(R.string.updates), stringResource(R.string.updates_text, BuildConfig.VERSION_NAME)) {
+                    runCatching { browser.openUri("https://github.com/mahir-hs/call-recorder/releases/latest") } // No browser: nothing to open.
+                }
+            }
+            Text(
+                stringResource(R.string.about),
+                Modifier.padding(horizontal = 36.dp, vertical = 20.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
+}
+
+private fun lookName(look: Prefs.Look): Int = when (look) {
+    Prefs.Look.PHONE -> R.string.look_phone
+    Prefs.Look.LIGHT -> R.string.look_light
+    Prefs.Look.DARK -> R.string.look_dark
+}
+
+private fun qualityName(quality: Quality): Int = when (quality) {
+    Quality.CLEAR -> R.string.quality_clear
+    Quality.SMALL -> R.string.quality_small
 }
 
 private fun sourceName(source: Int?): Int = when (source) {
@@ -123,46 +172,103 @@ private fun sourceName(source: Int?): Int = when (source) {
 }
 
 @Composable
-private fun Header(text: String) = Text(
-    text,
-    Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 4.dp),
+private fun Header(text: Int) = Text(
+    stringResource(text),
+    Modifier.padding(start = 36.dp, end = 36.dp, top = 28.dp, bottom = 10.dp),
     style = MaterialTheme.typography.titleSmall,
-    color = MaterialTheme.colorScheme.primary,
 )
 
 @Composable
-private fun Detail(text: String) = Text(
-    text,
-    Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-    style = MaterialTheme.typography.bodyMedium,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-)
+private fun Group(content: @Composable ColumnScope.() -> Unit) = Surface(
+    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    shape = RoundedCornerShape(24.dp),
+    color = MaterialTheme.colorScheme.surfaceContainerLow,
+) { Column(Modifier.padding(vertical = 6.dp), content = content) }
 
 @Composable
-private fun Toggle(title: Int, text: Int, checked: Boolean, onChange: (Boolean) -> Unit) = Row(
+private fun TwoLines(title: String, text: String, modifier: Modifier = Modifier) = Column(modifier) {
+    Text(title, style = MaterialTheme.typography.bodyLarge)
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun Toggle(title: Int, text: Int, checked: Boolean, onChange: (Boolean) -> Unit) =
+    Toggle(stringResource(title), stringResource(text), checked, onChange)
+
+@Composable
+private fun Toggle(title: String, text: String, checked: Boolean, onChange: (Boolean) -> Unit) = Row(
     Modifier.fillMaxWidth()
         .toggleable(checked, role = Role.Switch, onValueChange = onChange)
-        .padding(horizontal = 20.dp, vertical = 12.dp),
+        .padding(horizontal = 20.dp, vertical = 14.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Column(Modifier.weight(1f).padding(end = 16.dp)) {
-        Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
-        Text(
-            stringResource(text),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    TwoLines(title, text, Modifier.weight(1f).padding(end = 16.dp))
     Switch(checked, onCheckedChange = null)
 }
 
 @Composable
-private fun Choice(text: String, selected: Boolean, onSelect: () -> Unit) = Row(
-    Modifier.fillMaxWidth()
-        .selectable(selected, role = Role.RadioButton, onClick = onSelect)
-        .padding(horizontal = 20.dp, vertical = 12.dp),
+private fun LinkRow(title: String, text: String, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    RadioButton(selected, onClick = null)
-    Text(text, Modifier.padding(start = 16.dp), style = MaterialTheme.typography.bodyLarge)
+    TwoLines(title, text, Modifier.weight(1f))
+    Icon(painterResource(R.drawable.ic_chevron), null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Shows the current choice, and the others in a dialog. */
+@Composable
+private fun <T> ChoiceRow(title: Int, help: Int?, options: List<T>, selected: T, name: (T) -> Int, onSelect: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    LinkRow(stringResource(title), stringResource(name(selected))) { open = true }
+    if (!open) return
+    AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(stringResource(title), style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+                if (help != null) Text(stringResource(help), Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodyMedium)
+                options.forEach { option ->
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .selectable(option == selected, role = Role.RadioButton) {
+                                onSelect(option)
+                                open = false
+                            }
+                            .padding(vertical = 13.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(option == selected, onClick = null)
+                        Text(stringResource(name(option)), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun Segments(options: List<Int>, selected: Int, onSelect: (Int) -> Unit) = Surface(
+    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+    shape = CircleShape,
+    color = MaterialTheme.colorScheme.surfaceVariant,
+) {
+    Row(Modifier.padding(4.dp).selectableGroup()) {
+        options.forEachIndexed { i, option ->
+            val on = i == selected
+            Surface(
+                Modifier.weight(1f).clip(CircleShape).selectable(on, role = Role.RadioButton) { onSelect(i) },
+                shape = CircleShape,
+                color = if (on) MaterialTheme.colorScheme.primary else Color.Transparent,
+                contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+            ) {
+                Text(
+                    stringResource(option), Modifier.padding(horizontal = 8.dp, vertical = 13.dp),
+                    style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
 }
