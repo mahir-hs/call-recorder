@@ -120,4 +120,4 @@ Set `versionCode` and `versionName` in `app/build.gradle.kts`, update `.github/r
 
 ## License
 
-[GNU GPL 3.0](LICENSE). If you distribute a modified version, you must share its source under the same license. The website’s fonts, Unbounded and Onest, are under the SIL Open Font License.
+[GNU GPL 3.0](LICENSE). If you distribute a modified version, you must share its source under the same license. The website’s fonts, Unbounded and Onest, are under the SIL Open Font License. The voices in its sound demo were made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0).
