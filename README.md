@@ -10,7 +10,7 @@ A free call recorder for Android. It records your calls automatically and keeps 
 
 ## Install
 
-1. Install the APK (Android 8 or newer).
+1. [Download `open-call-recorder.apk`](https://github.com/mahir-hs/call-recorder/releases/latest/download/open-call-recorder.apk) on your phone and open it (Android 8 or newer).
 2. Open the app and follow the three setup steps: permissions, the accessibility switch, and battery saving.
 3. Make a test call and listen to it.
 
@@ -61,6 +61,10 @@ You need JDK 17 or newer and the Android SDK (platform 36).
 ```
 
 The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+
+### Release
+
+Set `versionCode` and `versionName` in `app/build.gradle.kts`, update `.github/release-notes.md`, then push a tag such as `v0.1.0`. GitHub Actions builds, signs and publishes the APK.
 
 ## How it works
 

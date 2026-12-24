@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches the app version
+        run: grep -qF "versionName = \"${GITHUB_REF_NAME#v}\"" app/build.gradle.kts
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # No shared cache: a release is built only from this tag's source.
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
+
+      - name: Test and build the signed app
+        env:
+          KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=callrecorder\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/release.jks" "$PASSWORD" "$PASSWORD" > "$RUNNER_TEMP/signing.properties"
+          export CALL_RECORDER_SIGNING="$RUNNER_TEMP/signing.properties"
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease
+          rm "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/signing.properties"
+
+      # Updates only install over a copy signed with the same key, so never publish any other.
+      - name: Check the signature
+        env:
+          CERTIFICATE: ea4244b5413cacebea8b2980aec737a14aa23587bcca261d6dc9d59fcf7d29d4
+        run: |
+          mv app/build/outputs/apk/release/app-release.apk open-call-recorder.apk
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --print-certs open-call-recorder.apk | tee certs.txt
+          grep -q "$CERTIFICATE" certs.txt
+          sha256sum open-call-recorder.apk > SHA256SUMS.txt
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" open-call-recorder.apk SHA256SUMS.txt \
+            --verify-tag --title "Open Call Recorder ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md

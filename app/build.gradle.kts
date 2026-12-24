@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -17,8 +19,23 @@ android {
         versionName = "0.1.0"
     }
 
+    // The release key lives outside the repo. CALL_RECORDER_SIGNING points to a properties file with
+    // storeFile, storePassword, keyAlias and keyPassword. Without it, the release build is unsigned.
+    val signing = System.getenv("CALL_RECORDER_SIGNING")?.let { path ->
+        Properties().apply { file(path).inputStream().use(::load) }
+    }
+    if (signing != null) {
+        signingConfigs.create("release") {
+            storeFile = file(signing.getProperty("storeFile"))
+            storePassword = signing.getProperty("storePassword")
+            keyAlias = signing.getProperty("keyAlias")
+            keyPassword = signing.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
         release {
+            if (signing != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

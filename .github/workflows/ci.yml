@@ -32,10 +32,3 @@ jobs:
 
       - name: Test, lint and build
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug
-
-      # For testing only. It is signed with a throwaway key, so it cannot update an installed copy.
-      - uses: actions/upload-artifact@v7
-        with:
-          name: call-recorder-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 3
