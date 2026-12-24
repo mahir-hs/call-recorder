@@ -3,6 +3,7 @@ package dev.opencallrecorder.data
 import android.content.Context
 import android.net.Uri
 import android.provider.CallLog
+import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.PhoneLookup
 
 /** Looks up who a call was with. Returns null when the permission was not given. */
@@ -12,6 +13,21 @@ object CallInfo {
         context.contentResolver.query(uri, arrayOf(PhoneLookup.DISPLAY_NAME), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
     }.getOrNull()
+
+    /** Everyone in the contacts with a phone number, by name. */
+    fun people(context: Context): List<Person> = runCatching {
+        context.contentResolver.query(
+            Phone.CONTENT_URI, arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER), null, null, null,
+        )?.use { rows ->
+            val numbers = sortedMapOf<String, MutableSet<String>>(String.CASE_INSENSITIVE_ORDER)
+            while (rows.moveToNext()) {
+                val name = rows.getString(0)?.takeIf(String::isNotBlank) ?: continue
+                val number = rows.getString(1) ?: continue
+                numbers.getOrPut(name) { mutableSetOf() }.add(number)
+            }
+            numbers.map { (name, all) -> Person(name, all.toList()) }
+        }
+    }.getOrNull().orEmpty()
 
     /**
      * Some phones leave the number out of the call broadcast, but it is in the call log afterwards.

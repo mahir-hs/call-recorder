@@ -18,7 +18,9 @@
 
 | | |
 |---|---|
-| 📞 **Automatic** | Saves every incoming and outgoing SIM call with the contact’s name |
+| 📞 **Automatic** | Saves incoming and outgoing SIM calls with the contact’s name |
+| 💬 **Internet calls too** | Records WhatsApp, Messenger, Instagram, Telegram and other calling apps. You can turn this off |
+| 👤 **You choose who** | Record everyone, or only the people you pick |
 | 🔒 **Private** | Has no internet permission, so it can’t upload anything |
 | 🔊 **Lifts quiet voices** | Makes the other person louder when they sound faint |
 | 🛟 **Crash-safe** | Keeps what was recorded if Android closes the app mid-call, then carries on |
@@ -57,7 +59,9 @@ Tap it once, then open the app’s **App info**, choose **⋮ > Allow restricted
 <summary><b>Why does it need the accessibility switch?</b></summary>
 <br>
 
-Android silences the microphone for ordinary apps during a call, but not for accessibility services. The app uses the switch only for that. It subscribes to no accessibility events and cannot read the screen: see [call_service.xml](app/src/main/res/xml/call_service.xml).
+Android silences the microphone for ordinary apps during a call, but not for accessibility services. The app cannot read the screen.
+
+To show who an internet call was with, it also receives notifications from a [fixed list of calling apps](app/src/main/java/dev/opencallrecorder/AppCalls.kt) and uses only the ones about calls. Turn off **Record internet calls** in the settings and it receives none.
 </details>
 
 ## What to expect from the sound
@@ -72,7 +76,7 @@ Since Android 10, only apps built into the phone can record the call itself. Eve
 
 After a call, the app asks whether you can hear both voices. If you answer **No**, the next call uses another microphone mode, until one works or all have been tried. Android often mutes every mode except Voice recognition during a call; the app detects that, switches back, and does not try the muted mode again.
 
-It records normal SIM calls. It does not record WhatsApp or other internet calls.
+Internet calls are recorded through the microphone too, so the same table applies. Some phones may give silence while another app is in a call. Calls in apps that are not on the list are recorded without a name.
 
 Recordings are in the app's private storage, so **uninstalling the app deletes them**. Use **Save a copy** for any you want to keep.
 

@@ -4,7 +4,7 @@
 
     <!-- Accessibility settings -->
     <string name="service_summary">Records your phone calls</string>
-    <string name="service_description">Android only lets an app use the microphone during a call when this switch is on. Open Call Recorder uses it for that alone: it cannot read your screen or what you type, and it has no internet access.</string>
+    <string name="service_description">Android only lets an app use the microphone during a call when this switch is on. Open Call Recorder cannot read your screen or what you type, and it has no internet access. To name internet calls, it sees notifications from calling apps such as WhatsApp and uses only those about calls. You can turn that off in its settings.</string>
 
     <!-- Notifications -->
     <string name="channel_call">Call in progress</string>
@@ -21,13 +21,16 @@
 
     <!-- Recordings -->
     <string name="recordings">Recordings</string>
-    <string name="search">Search name or number</string>
+    <string name="search">Search name, number or app</string>
     <string name="clear_search">Clear search</string>
     <string name="settings">Settings</string>
     <string name="today">Today</string>
     <string name="yesterday">Yesterday</string>
     <string name="incoming">Incoming</string>
     <string name="outgoing">Outgoing</string>
+    <string name="app_call">Internet call</string>
+    <string name="named_app_call">%1$s call</string>
+    <string name="other_app">Another app</string>
     <string name="unknown_number">Unknown number</string>
     <string name="silent">Silent</string>
     <string name="call_details">%1$s, %2$s</string>
@@ -61,7 +64,7 @@
 
     <!-- Setup -->
     <string name="setup">Setup</string>
-    <string name="setup_intro">Three steps, then every call is recorded on this phone. Nothing leaves it: the app has no internet access.</string>
+    <string name="setup_intro">Three steps, then your calls are recorded on this phone. Nothing leaves it: the app has no internet access.</string>
     <string name="step_permissions">Allow permissions</string>
     <string name="step_permissions_text">Microphone and phone are needed to record. Call log and contacts show who the call was with.</string>
     <string name="allow">Allow</string>
@@ -82,8 +85,21 @@
     <string name="skip">Skip for now</string>
 
     <!-- Settings -->
-    <string name="record_automatically">Record every call</string>
+    <string name="record_automatically">Record automatically</string>
     <string name="record_automatically_text">When off, a notification lets you record a call by hand.</string>
+    <string name="record_apps">Record internet calls</string>
+    <string name="record_apps_text">WhatsApp, Messenger, Instagram and other apps.</string>
+    <string name="who">Who to record</string>
+    <string name="who_everyone">Everyone</string>
+    <string name="who_chosen">Only people I choose</string>
+    <string name="who_note">For anyone else, or when your phone does not say who it is, a notification lets you record the call by hand.</string>
+    <string name="choose_people">Choose people</string>
+    <plurals name="people_chosen">
+        <item quantity="one">%1$d person chosen</item>
+        <item quantity="other">%1$d people chosen</item>
+    </plurals>
+    <string name="search_people">Search contacts</string>
+    <string name="no_contacts">No contacts to show. Add some on your phone, or allow Contacts in the app’s permissions.</string>
     <string name="boost">Raise quiet voices</string>
     <string name="boost_text">Makes the other person easier to hear.</string>
     <string name="quality">Sound quality</string>

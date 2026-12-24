@@ -27,10 +27,21 @@ import kotlinx.coroutines.flow.StateFlow
  * Watches for calls and records them.
  *
  * It is an accessibility service because Android silences the microphone for every other kind of app during
- * a call. It asks for no accessibility events and cannot read the screen.
+ * a call. It cannot read the screen. The only events it asks for are notifications from the calling apps in
+ * [CallApps], to learn who an internet call is with, and only while recording those calls is switched on.
  */
 class CallService : AccessibilityService() {
     private class Active(val startedAt: Long, val recorder: CallRecorder)
+
+    private lateinit var appCalls: AppCallWatcher
+    private var lastNote: CallNote? = null
+
+    /** An internet call that a SIM call interrupted, and until when it counts as the same call if one goes on. */
+    private var heldCall: CallTracker.Call? = null
+    private var heldUntil = 0L
+
+    /** The user pressed Record or Stop, so leave this call alone. */
+    private var decidedByUser = false
 
     private val handler = Handler(Looper.getMainLooper())
     private val tracker = CallTracker()
@@ -45,6 +56,10 @@ class CallService : AccessibilityService() {
                 TelephonyManager.EXTRA_STATE_RINGING -> tracker.update(CallTracker.State.RINGING, number)
                 TelephonyManager.EXTRA_STATE_OFFHOOK -> {
                     handler.removeCallbacks(endCall)
+                    if (tracker.call?.app != null) {
+                        heldCall = tracker.call
+                        endAppCall()
+                    }
                     val started = tracker.update(CallTracker.State.OFFHOOK, number)
                     Prefs.ongoingCall = tracker.call
                     if (started) onCallStarted() else reportNumber()
@@ -56,7 +71,9 @@ class CallService : AccessibilityService() {
 
     private val buttons = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == ACTION_SETTINGS) return watchApps()
             if (tracker.call == null) return
+            decidedByUser = true
             when (intent.action) {
                 ACTION_RECORD -> startRecording()
                 ACTION_STOP -> {
@@ -71,6 +88,10 @@ class CallService : AccessibilityService() {
     private val endCall = object : Runnable {
         override fun run() {
             handler.removeCallbacks(this)
+            if (tracker.call?.app != null) {
+                tracker.update(CallTracker.State.IDLE, null) // A SIM call rang during an internet call and was not answered.
+                return
+            }
             if (tracker.call != null && isInCall()) {
                 handler.postDelayed(this, 1000)
                 return
@@ -79,22 +100,30 @@ class CallService : AccessibilityService() {
             tracker.update(CallTracker.State.IDLE, null)
             Prefs.ongoingCall = null
             Notifications.cancelCall(this@CallService)
+            // An internet call that was on hold may go on.
+            heldUntil = System.currentTimeMillis() + 8000
+            handler.postDelayed({ if (appCalls.talking && appCalls.inCallMode) startAppCall() }, 3000)
         }
     }
 
     override fun onServiceConnected() {
         if (!registered) {
+            appCalls = AppCallWatcher(this, handler) { talking -> if (talking) startAppCall() else endAppCall() }
             ContextCompat.registerReceiver(
                 this, phoneState, IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED),
                 // The sender is the phone process. Android does not let other apps send this broadcast.
                 ContextCompat.RECEIVER_EXPORTED,
             )
             ContextCompat.registerReceiver(
-                this, buttons, IntentFilter(ACTION_RECORD).apply { addAction(ACTION_STOP) },
+                this, buttons, IntentFilter(ACTION_RECORD).apply {
+                    addAction(ACTION_STOP)
+                    addAction(ACTION_SETTINGS)
+                },
                 ContextCompat.RECEIVER_NOT_EXPORTED,
             )
             registered = true
             resumeAfterRestart()
+            watchApps()
         }
         _running.value = true
     }
@@ -104,8 +133,10 @@ class CallService : AccessibilityService() {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         Notifications.cancelCall(this)
         val interrupted = Prefs.ongoingCall ?: return
-        if (isInCall()) {
+        val stillGoing = if (interrupted.app != null) Prefs.recordApps && appCalls.inCallMode else isInCall()
+        if (stillGoing) {
             tracker.resume(interrupted)
+            if (interrupted.app != null) appCalls.start(alreadyTalking = true)
             onCallStarted()
         } else {
             Prefs.ongoingCall = null
@@ -114,6 +145,7 @@ class CallService : AccessibilityService() {
 
     override fun onDestroy() {
         handler.removeCallbacks(endCall)
+        if (registered) appCalls.stop()
         stopRecording()
         Notifications.cancelCall(this)
         if (registered) {
@@ -124,21 +156,75 @@ class CallService : AccessibilityService() {
         super.onDestroy()
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val note = CallApps.read(event ?: return, System.currentTimeMillis()) ?: return
+        lastNote = note
+        if (tracker.call?.app != null && tracker.describeAppCall(note)) {
+            Prefs.ongoingCall = tracker.call
+            tracker.call?.let { call -> active?.let { Store.setAppCall(it.startedAt, call.app, call.name) } }
+            recordIfWanted()
+        }
+    }
+
+    /** Follows the setting for internet calls. When it is off, Android sends us no events at all. */
+    private fun watchApps() {
+        val on = Prefs.recordApps
+        serviceInfo = serviceInfo?.apply {
+            eventTypes = if (on) AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED else 0
+            // Android itself sends the events about their notifications, and drops them unless it is listed too.
+            packageNames = (CallApps.names.keys + "android").toTypedArray()
+        } ?: return
+        if (on) {
+            appCalls.start()
+        } else {
+            if (tracker.call?.app != null) endAppCall()
+            appCalls.stop()
+            lastNote = null
+        }
+    }
+
+    private fun startAppCall() {
+        if (tracker.call != null || isInCall()) return
+        val held = heldCall.takeIf { System.currentTimeMillis() < heldUntil }
+        heldCall = null
+        // An older notification may be about a call that was missed, and a wrong name is worse than none.
+        if (held != null) {
+            tracker.resume(held)
+        } else {
+            tracker.startAppCall(lastNote?.takeIf { System.currentTimeMillis() - it.seenAt < 60_000 })
+        }
+        Prefs.ongoingCall = tracker.call
+        onCallStarted()
+    }
+
+    private fun endAppCall() {
+        if (tracker.call?.app == null) return
+        stopRecording()
+        tracker.endAppCall()
+        lastNote = null
+        Prefs.ongoingCall = null
+        Notifications.cancelCall(this)
+    }
 
     override fun onInterrupt() = Unit
 
     private fun onCallStarted() {
-        if (Prefs.recordAutomatically) {
-            startRecording()
-        } else {
-            Notifications.show(this, Notifications.CALL_ID, Notifications.notRecording(this))
-        }
+        decidedByUser = false
+        if (!recordIfWanted()) Notifications.show(this, Notifications.CALL_ID, Notifications.notRecording(this))
+    }
+
+    /** Also called when we learn who the call is with, which can be a moment after it starts. */
+    private fun recordIfWanted(): Boolean {
+        val call = tracker.call ?: return false
+        if (decidedByUser || !Prefs.wants(call)) return false
+        startRecording()
+        return true
     }
 
     private fun reportNumber() {
         val number = tracker.call?.number ?: return
         active?.let { Store.setNumber(it.startedAt, number) }
+        recordIfWanted()
     }
 
     private fun startRecording() {
@@ -151,12 +237,13 @@ class CallService : AccessibilityService() {
 
         val startedAt = System.currentTimeMillis()
         goForeground(startedAt)
-        Store.begin(startedAt, call.incoming, call.number)
+        Store.begin(startedAt, call)
+        val simCall = call.app == null
         val app = applicationContext
         val recorder = CallRecorder(
             Store.rawFile(startedAt), Prefs.sourcesToTry(), Prefs.quality, Prefs.boost,
         ) { result ->
-            handler.post { onRecorderFinished(app, startedAt, result) }
+            handler.post { onRecorderFinished(app, startedAt, simCall, result) }
         }
         active = Active(startedAt, recorder)
         recorder.start()
@@ -172,9 +259,9 @@ class CallService : AccessibilityService() {
     }
 
     /** Also reached when the recorder gives up by itself, for example because the storage is full. */
-    private fun onRecorderFinished(app: Context, startedAt: Long, result: CallRecorder.Result) {
+    private fun onRecorderFinished(app: Context, startedAt: Long, simCall: Boolean, result: CallRecorder.Result) {
         if (active?.startedAt == startedAt) stopRecording()
-        if (result.heard) Prefs.rememberBlocked(result.blocked)
+        if (result.heard && simCall) Prefs.rememberBlocked(result.blocked)
         Store.finish(startedAt, result) { saved ->
             when {
                 !saved || result.error != null ->
@@ -209,6 +296,11 @@ class CallService : AccessibilityService() {
     companion object {
         const val ACTION_RECORD = "dev.opencallrecorder.RECORD"
         const val ACTION_STOP = "dev.opencallrecorder.STOP"
+        private const val ACTION_SETTINGS = "dev.opencallrecorder.SETTINGS"
+
+        /** Call after changing whether internet calls are recorded. */
+        fun settingsChanged(context: Context) = context.sendBroadcast(Intent(ACTION_SETTINGS).setPackage(context.packageName))
+
         private const val TAG = "CallService"
 
         private val _running = MutableStateFlow(false)

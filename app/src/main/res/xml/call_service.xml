@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Subscribes to no events and cannot read the screen. It exists so Android lets us use the microphone in a call. -->
+<!-- Cannot read the screen. It exists so Android lets us use the microphone in a call. While recording internet calls
+     is on, CallService also asks for notifications from the calling apps listed in AppCalls.kt, and nothing else. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:canRetrieveWindowContent="false"

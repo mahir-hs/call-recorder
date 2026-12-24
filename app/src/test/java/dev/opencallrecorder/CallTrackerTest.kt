@@ -50,4 +50,30 @@ class CallTrackerTest {
         tracker.update(OFFHOOK, null)
         assertEquals(CallTracker.Call(incoming = false, number = null), tracker.call)
     }
+
+    @Test
+    fun `app call takes its name from a later notification, once`() {
+        tracker.startAppCall(null)
+        assertTrue(tracker.describeAppCall(CallNote("WhatsApp", "Rina", 0)))
+        assertFalse(tracker.describeAppCall(CallNote("WhatsApp", "Second caller", 0)))
+        assertFalse(tracker.describeAppCall(CallNote("Messenger", "Someone else", 0)))
+        assertEquals("Rina", tracker.call?.name)
+    }
+
+    @Test
+    fun `unanswered SIM call does not end an app call`() {
+        tracker.startAppCall(CallNote("WhatsApp", "Rina", 0))
+        tracker.update(RINGING, "123")
+        tracker.update(IDLE, "123")
+        assertEquals("Rina", tracker.call?.name)
+    }
+
+    @Test
+    fun `SIM call answered during an app call is incoming`() {
+        tracker.startAppCall(CallNote("WhatsApp", "Rina", 0))
+        tracker.update(RINGING, "123")
+        tracker.endAppCall()
+        assertTrue(tracker.update(OFFHOOK, "123"))
+        assertEquals(CallTracker.Call(incoming = true, number = "123"), tracker.call)
+    }
 }

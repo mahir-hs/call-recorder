@@ -91,7 +91,7 @@ fun PlayerScreen(recording: Recording, onBack: () -> Unit) {
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            val direction = stringResource(if (recording.incoming) R.string.incoming else R.string.outgoing)
+            val direction = recording.kind()
             val time = DateUtils.formatDateTime(
                 context, recording.startedAt,
                 DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR,

@@ -98,7 +98,7 @@ fun RecordingsScreen(
 
 private fun Recording.matches(query: String): Boolean {
     val text = query.trim()
-    if (text.isEmpty() || name?.contains(text, ignoreCase = true) == true) return true
+    if (text.isEmpty() || listOfNotNull(name, app).any { it.contains(text, ignoreCase = true) }) return true
     val digits = text.filter { it.isDigit() }
     return digits.isNotEmpty() && number?.filter { it.isDigit() }?.contains(digits) == true
 }
@@ -135,14 +135,20 @@ private fun dayTitle(day: LocalDate): String {
 @Composable
 private fun RecordingRow(recording: Recording, onClick: () -> Unit) {
     val time = DateUtils.formatDateTime(LocalContext.current, recording.startedAt, DateUtils.FORMAT_SHOW_TIME)
-    val direction = stringResource(if (recording.incoming) R.string.incoming else R.string.outgoing)
+    val direction = recording.kind()
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            painterResource(if (recording.incoming) R.drawable.ic_incoming else R.drawable.ic_outgoing),
+            painterResource(
+                when {
+                    recording.app != null -> R.drawable.ic_app_call
+                    recording.incoming -> R.drawable.ic_incoming
+                    else -> R.drawable.ic_outgoing
+                },
+            ),
             contentDescription = null,
             Modifier.size(20.dp),
             tint = MaterialTheme.colorScheme.primary,
@@ -175,11 +181,11 @@ private fun RecordingRow(recording: Recording, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit) = TextField(
+fun SearchField(query: String, hint: Int = R.string.search, onChange: (String) -> Unit) = TextField(
     value = query,
     onValueChange = onChange,
     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-    placeholder = { Text(stringResource(R.string.search)) },
+    placeholder = { Text(stringResource(hint)) },
     leadingIcon = { AppIcon(R.drawable.ic_search, null) },
     trailingIcon = {
         if (query.isNotEmpty()) {

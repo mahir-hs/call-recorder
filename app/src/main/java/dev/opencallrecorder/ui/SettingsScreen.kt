@@ -25,18 +25,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.opencallrecorder.BuildConfig
+import dev.opencallrecorder.CallService
 import dev.opencallrecorder.R
 import dev.opencallrecorder.audio.AudioSources
 import dev.opencallrecorder.audio.Quality
 import dev.opencallrecorder.data.Prefs
 
 @Composable
-fun SettingsScreen(usedBytes: Long, onBack: () -> Unit, onSetup: () -> Unit) {
+fun SettingsScreen(usedBytes: Long, onBack: () -> Unit, onPeople: () -> Unit, onSetup: () -> Unit) {
     var auto by remember { mutableStateOf(Prefs.recordAutomatically) }
+    var apps by remember { mutableStateOf(Prefs.recordApps) }
+    var onlyChosen by remember { mutableStateOf(Prefs.onlyChosen) }
+    val chosen = remember { Prefs.chosen.size }
+    val context = LocalContext.current
     var boost by remember { mutableStateOf(Prefs.boost) }
     var quality by remember { mutableStateOf(Prefs.quality) }
     var source by remember { mutableStateOf(Prefs.source) }
@@ -47,9 +53,29 @@ fun SettingsScreen(usedBytes: Long, onBack: () -> Unit, onSetup: () -> Unit) {
                 auto = it
                 Prefs.recordAutomatically = it
             }
+            Toggle(R.string.record_apps, R.string.record_apps_text, apps) {
+                apps = it
+                Prefs.recordApps = it
+                CallService.settingsChanged(context)
+            }
             Toggle(R.string.boost, R.string.boost_text, boost) {
                 boost = it
                 Prefs.boost = it
+            }
+
+            Header(stringResource(R.string.who))
+            Choice(stringResource(R.string.who_everyone), !onlyChosen) {
+                onlyChosen = false
+                Prefs.onlyChosen = false
+            }
+            Choice(stringResource(R.string.who_chosen), onlyChosen) {
+                onlyChosen = true
+                Prefs.onlyChosen = true
+            }
+            if (onlyChosen) {
+                Detail(pluralStringResource(R.plurals.people_chosen, chosen, chosen))
+                TextButton(onClick = onPeople, Modifier.padding(horizontal = 8.dp)) { Text(stringResource(R.string.choose_people)) }
+                Detail(stringResource(R.string.who_note))
             }
 
             Header(stringResource(R.string.quality))
@@ -73,7 +99,7 @@ fun SettingsScreen(usedBytes: Long, onBack: () -> Unit, onSetup: () -> Unit) {
 
             Header(stringResource(R.string.storage_used))
             Text(
-                Formatter.formatShortFileSize(LocalContext.current, usedBytes),
+                Formatter.formatShortFileSize(context, usedBytes),
                 Modifier.padding(horizontal = 20.dp),
                 style = MaterialTheme.typography.bodyLarge,
             )

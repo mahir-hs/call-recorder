@@ -20,6 +20,24 @@ object Prefs {
         get() = prefs.getBoolean("auto", true)
         set(value) = prefs.edit { putBoolean("auto", value) }
 
+    /** Also record internet calls, such as WhatsApp's. */
+    var recordApps: Boolean
+        get() = prefs.getBoolean("apps", true)
+        set(value) = prefs.edit { putBoolean("apps", value) }
+
+    /** Record only the people in [chosen] instead of everyone. */
+    var onlyChosen: Boolean
+        get() = prefs.getBoolean("only_chosen", false)
+        set(value) = prefs.edit { putBoolean("only_chosen", value) }
+
+    var chosen: List<Person>
+        get() = prefs.getString("chosen", null)?.let(Person::fromJson).orEmpty()
+        set(value) = prefs.edit { putString("chosen", Person.toJson(value)) }
+
+    /** Whether to record this call without being asked. */
+    fun wants(call: CallTracker.Call): Boolean =
+        recordAutomatically && (!onlyChosen || chosen.any { it.isOnCall(call.number, call.name) })
+
     var boost: Boolean
         get() = prefs.getBoolean("boost", true)
         set(value) = prefs.edit { putBoolean("boost", value) }
@@ -57,7 +75,10 @@ object Prefs {
     /** The call in progress, kept so that it can be resumed if Android restarts the app during it. */
     var ongoingCall: CallTracker.Call?
         get() = if (prefs.contains("call_incoming")) {
-            CallTracker.Call(prefs.getBoolean("call_incoming", false), prefs.getString("call_number", null))
+            CallTracker.Call(
+                prefs.getBoolean("call_incoming", false), prefs.getString("call_number", null),
+                prefs.getString("call_app", null), prefs.getString("call_name", null),
+            )
         } else {
             null
         }
@@ -65,9 +86,13 @@ object Prefs {
             if (value == null) {
                 remove("call_incoming")
                 remove("call_number")
+                remove("call_app")
+                remove("call_name")
             } else {
                 putBoolean("call_incoming", value.incoming)
                 putString("call_number", value.number)
+                putString("call_app", value.app)
+                putString("call_name", value.name)
             }
         }
 

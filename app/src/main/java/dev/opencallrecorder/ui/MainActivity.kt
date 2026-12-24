@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { SETUP, LIST, PLAYER, SETTINGS }
+private enum class Screen { SETUP, LIST, PLAYER, SETTINGS, PEOPLE }
 
 @Composable
 private fun AppScreens() {
@@ -38,7 +38,7 @@ private fun AppScreens() {
     val toList = { screen = Screen.LIST }
     BackHandler(enabled = screen != Screen.LIST) {
         Prefs.setupSeen = true
-        toList()
+        if (screen == Screen.PEOPLE) screen = Screen.SETTINGS else toList()
     }
 
     when (screen) {
@@ -62,7 +62,9 @@ private fun AppScreens() {
         Screen.SETTINGS -> SettingsScreen(
             usedBytes = recordings.orEmpty().sumOf { it.file.length() },
             onBack = toList,
+            onPeople = { screen = Screen.PEOPLE },
             onSetup = { screen = Screen.SETUP },
         )
+        Screen.PEOPLE -> PeopleScreen(onBack = { screen = Screen.SETTINGS })
     }
 }

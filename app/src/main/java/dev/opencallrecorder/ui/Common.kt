@@ -26,7 +26,19 @@ fun BackBar(title: String, onBack: () -> Unit) = TopAppBar(
 )
 
 @Composable
-fun Recording.title(): String = name ?: number ?: stringResource(R.string.unknown_number)
+fun Recording.title(): String = name ?: number ?: when (app) {
+    null -> stringResource(R.string.unknown_number)
+    "" -> stringResource(R.string.app_call)
+    else -> stringResource(R.string.named_app_call, app)
+}
+
+/** Which way a SIM call went, or the app of an internet call. */
+@Composable
+fun Recording.kind(): String = when {
+    app == "" -> stringResource(R.string.other_app)
+    app != null -> app
+    else -> stringResource(if (incoming) R.string.incoming else R.string.outgoing)
+}
 
 fun formatDuration(ms: Long): String {
     val seconds = ms / 1000
