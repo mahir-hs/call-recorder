@@ -22,10 +22,12 @@
 | 💬 **Internet calls too** | Records WhatsApp, Messenger, Instagram, Telegram and other calling apps. You can turn this off |
 | 👤 **You choose who** | Record everyone, or only the people you pick |
 | 🔒 **Private** | Has no internet permission, so it can’t upload anything |
+| 📁 **Yours to keep** | Can also save recordings to a folder on your phone, where other apps can open them |
+| 🌗 **Light and dark** | Follows your phone, or the theme you pick |
 | 🔊 **Lifts quiet voices** | Makes the other person louder when they sound faint |
 | 🛟 **Crash-safe** | Keeps what was recorded if Android closes the app mid-call, then carries on |
 | 🆓 **Really free** | No ads, account, subscription or tracking |
-| 📱 **One small app** | 1.3 MB. No root, computer or helper app |
+| 📱 **One small app** | 1.6 MB. No root, computer or helper app |
 
 > [!NOTE]
 > This is an early version, tested on an Android 16 emulator and not yet on real phones. [Tell us how it works on yours](#help-by-testing-your-phone).
@@ -78,7 +80,7 @@ After a call, the app asks whether you can hear both voices. If you answer **No*
 
 Internet calls are recorded through the microphone too, so the same table applies. Some phones may give silence while another app is in a call. Calls in apps that are not on the list are recorded without a name.
 
-Recordings are in the app's private storage, so **uninstalling the app deletes them**. Use **Save a copy** for any you want to keep.
+Recordings are in the app's private storage, so **uninstalling the app deletes them**. To keep them, turn on **Also save to a phone folder** in the settings (Android 10 and newer), which copies new recordings to `Recordings/Open Call Recorder`, or `Music/Open Call Recorder` before Android 12. For older recordings, use **Save a copy**.
 
 In some places you must tell the other person that you are recording. Check the rules where you live.
 
@@ -120,8 +122,9 @@ Set `versionCode` and `versionName` in `app/build.gradle.kts`, update `.github/r
 | `audio/VoiceBoost.kt` | Raises quiet voices |
 | `audio/Adts.kt`, `audio/M4a.kt` | Record to a crash-safe format, then convert to .m4a |
 | `data/Store.kt` | Recordings database; recovers calls cut off by a crash |
+| `data/PhoneFolder.kt` | Copies recordings to a folder other apps can open |
 | `ui/` | Screens |
 
 ## License
 
-[GNU GPL 3.0](LICENSE). If you distribute a modified version, you must share its source under the same license. The website’s fonts, Unbounded and Onest, are under the SIL Open Font License. The voices in its sound demo were made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0).
+[GNU GPL 3.0](LICENSE). If you distribute a modified version, you must share its source under the same license. The fonts in the app and on the website, Unbounded and Onest, are under the SIL Open Font License. The voices in its sound demo were made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0).
