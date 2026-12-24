@@ -1,0 +1,78 @@
+package dev.opencallrecorder.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import dev.opencallrecorder.CallTracker
+import dev.opencallrecorder.audio.AudioSources
+import dev.opencallrecorder.audio.Quality
+
+object Prefs {
+    private lateinit var prefs: SharedPreferences
+    private var knownSource: Int? = null
+
+    fun init(context: Context) {
+        prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        knownSource = AudioSources.knownForThisPhone(context)
+    }
+
+    var recordAutomatically: Boolean
+        get() = prefs.getBoolean("auto", true)
+        set(value) = prefs.edit { putBoolean("auto", value) }
+
+    var boost: Boolean
+        get() = prefs.getBoolean("boost", true)
+        set(value) = prefs.edit { putBoolean("boost", value) }
+
+    var quality: Quality
+        get() = Quality.entries.firstOrNull { it.name == prefs.getString("quality", null) } ?: Quality.CLEAR
+        set(value) = prefs.edit { putString("quality", value.name) }
+
+    /** The microphone mode the user settled on, or null for automatic. */
+    var source: Int?
+        get() = prefs.getInt("source", -1).takeIf { it >= 0 }
+        set(value) {
+            prefs.edit { putInt("source", value ?: -1) }
+            if (value != null) blockedSources -= value
+        }
+
+    /** Modes that Android muted in an earlier call where another one worked. Trying them again would lose the start of the call. */
+    private var blockedSources: Set<Int>
+        get() = prefs.getStringSet("blocked", null).orEmpty().map { it.toInt() }.toSet()
+        set(value) = prefs.edit { putStringSet("blocked", value.map { it.toString() }.toSet()) }
+
+    fun rememberBlocked(sources: Set<Int>) {
+        if (sources.isEmpty()) return
+        blockedSources += sources
+        if (source in sources) prefs.edit { remove("source") }
+    }
+
+    /** The mode to try after [source] did not catch both voices, or null when none are left. */
+    fun sourceAfter(source: Int): Int? = AudioSources.after(source, blocked = blockedSources)
+
+    var setupSeen: Boolean
+        get() = prefs.getBoolean("setup_seen", false)
+        set(value) = prefs.edit { putBoolean("setup_seen", value) }
+
+    /** The call in progress, kept so that it can be resumed if Android restarts the app during it. */
+    var ongoingCall: CallTracker.Call?
+        get() = if (prefs.contains("call_incoming")) {
+            CallTracker.Call(prefs.getBoolean("call_incoming", false), prefs.getString("call_number", null))
+        } else {
+            null
+        }
+        set(value) = prefs.edit {
+            if (value == null) {
+                remove("call_incoming")
+                remove("call_number")
+            } else {
+                putBoolean("call_incoming", value.incoming)
+                putString("call_number", value.number)
+            }
+        }
+
+    fun sourcesToTry(): List<Int> {
+        val all = AudioSources.startingWith(source ?: knownSource)
+        return (all - blockedSources).ifEmpty { all }
+    }
+}
