@@ -41,6 +41,9 @@ class WaveLevels(private val measured: ByteArray, private val coarse: List<Int>,
         return peak
     }
 
+    /** How loud it is around [ms], from 0 to 1. */
+    fun near(ms: Int): Float = between((ms / Levels.MS - 1).coerceAtLeast(0), ms / Levels.MS + 2) / loudest.toFloat()
+
     private fun rough(i: Int): Int = coarse.getOrElse((i.toLong() * Levels.MS * coarse.size / lengthMs).toInt()) { 0 }
 }
 
@@ -55,7 +58,7 @@ fun zoomed(span: Float, by: Float, lengthMs: Int) = (span / by).coerceIn(CLOSEST
 private val rulerSteps = intArrayOf(100, 200, 500, 1_000, 2_000, 5_000, 10_000, 30_000, 60_000, 120_000, 300_000, 600_000, 1_800_000, 3_600_000)
 
 /**
- * The recording moves under a fixed red line: drag it to any moment, spread two fingers to look closer.
+ * The recording moves under a fixed middle line: drag it to any moment, spread two fingers to look closer.
  * [span] is how many ms fit in the width.
  */
 @Composable
@@ -64,15 +67,17 @@ fun PreciseWave(
     lengthMs: Int,
     position: Int,
     span: Float,
+    tone: Tone,
     marks: List<Int>,
     part: IntRange?,
+    grown: Float,
     onZoom: (Float) -> Unit,
     onMove: (Int) -> Unit,
     onMoved: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val measurer = rememberTextMeasurer()
-    val label = MaterialTheme.typography.labelSmall.copy(color = Brand.Mist)
+    val label = MaterialTheme.typography.labelSmall.copy(color = Color.White.copy(alpha = 0.6f))
     val now by rememberUpdatedState(position)
     val shown by rememberUpdatedState(span)
     val zoom by rememberUpdatedState(onZoom)
@@ -131,17 +136,17 @@ fun PreciseWave(
         val last = ((left + span) / barMs).toInt().coerceAtMost((lengthMs - 1) / barMs)
         for (bar in first..last) {
             val at = (bar + 0.5f) * barMs
-            val half = ((middle - thick) * levels.between(bar * units, (bar + 1) * units) / levels.loudest).coerceAtLeast(0.1f)
+            val half = ((middle - thick) * levels.between(bar * units, (bar + 1) * units) / levels.loudest * grown).coerceAtLeast(0.1f)
             val inside = part == null || at.toInt() in part
-            val color = Color.White.copy(alpha = if (!inside) 0.16f else if (at <= position) 1f else 0.45f)
+            val color = if (!inside) Color.White.copy(alpha = 0.14f) else if (at <= position) tone.glow else Color.White.copy(alpha = 0.42f)
             drawLine(color, Offset(x(at), middle - half), Offset(x(at), middle + half), thick, StrokeCap.Round)
         }
 
         for (mark in marks) {
             val at = x(mark.toFloat())
             if (at !in 0f..size.width) continue
-            drawLine(Brand.Sky, Offset(at, 0f), Offset(at, tall), 1.5.dp.toPx())
-            drawCircle(Brand.Sky, 4.5.dp.toPx(), Offset(at, 4.5.dp.toPx()))
+            drawLine(Color.White, Offset(at, 0f), Offset(at, tall), 1.5.dp.toPx())
+            drawCircle(Color.White, 4.5.dp.toPx(), Offset(at, 4.5.dp.toPx()))
         }
 
         val step = rulerSteps.firstOrNull { it * perMs >= 62.dp.toPx() } ?: rulerSteps.last()
@@ -152,6 +157,6 @@ fun PreciseWave(
             tick += step
         }
 
-        drawLine(Brand.Red, Offset(size.width / 2, 0f), Offset(size.width / 2, tall), 2.5.dp.toPx(), StrokeCap.Round)
+        drawLine(Color.White, Offset(size.width / 2, 0f), Offset(size.width / 2, tall), 3.dp.toPx(), StrokeCap.Round)
     }
 }

@@ -81,7 +81,7 @@ Since Android 10, only apps built into the phone can record the call itself. Eve
 | Earpiece | Clear | Depends on the phone: clear, quiet or missing |
 | Earphones or Bluetooth | Usually clear | Often missing |
 
-After a call, the app asks whether you can hear both voices. If you answer **No**, the next call uses another microphone mode, until one works or all have been tried. Android often mutes every mode except Voice recognition during a call; the app detects that, switches back, and does not try the muted mode again.
+If you cannot hear the other person in a recording, choose another **Microphone mode** in the settings. Which one works best differs from phone to phone. Android often mutes every mode except Voice recognition during a call; the app detects that, switches back, and does not try the muted mode again.
 
 Internet calls are recorded through the microphone too, so the same table applies. Some phones may give silence while another app is in a call. Calls in apps that are not on the list are recorded without a name.
 

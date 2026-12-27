@@ -2,6 +2,7 @@ package dev.opencallrecorder.ui
 
 import android.text.format.DateFormat
 import android.text.format.DateUtils
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,6 +37,7 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 import dev.opencallrecorder.BuildConfig
 import dev.opencallrecorder.R
 import dev.opencallrecorder.data.Recording
@@ -137,24 +141,33 @@ private fun Connect() {
     val agree = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         busy = false
         runCatching { Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(result.data) }
-            .onSuccess(::finish).onFailure { failed = R.string.drive_failed }
+            .onSuccess(::finish).onFailure { failed = driveProblem(it) }
     }
 
+    // Offered only where it can work: Google must know this app, and the phone must have Google Play services.
+    val driveKnown by produceState(false) {
+        value = withContext(Dispatchers.IO) {
+            val refusal = runCatching { Sync.askDrive(context) }.exceptionOrNull()
+            val cause = refusal?.cause ?: refusal
+            if (cause != null) Log.w("SyncScreen", "Drive check", cause)
+            !cause.isHopeless()
+        }
+    }
     Group {
-        LinkRow(stringResource(R.string.drive), stringResource(R.string.drive_text)) {
+        AnimatedVisibility(driveKnown) { LinkRow(stringResource(R.string.drive), stringResource(R.string.drive_text)) {
             if (!busy) scope.launch {
                 busy = true
                 failed = null
                 val access = withContext(Dispatchers.IO) { runCatching { Sync.askDrive(context) } }
                 val question = access.getOrNull()?.pendingIntent
                 when {
-                    access.isFailure -> failed = R.string.drive_failed
+                    access.isFailure -> failed = driveProblem(access.exceptionOrNull()!!)
                     question != null -> return@launch agree.launch(IntentSenderRequest.Builder(question.intentSender).build())
                     else -> finish(access.getOrThrow())
                 }
                 busy = false
             }
-        }
+        } }
         LinkRow(stringResource(R.string.webdav), stringResource(R.string.webdav_text)) {
             failed = null
             askLogin = true
@@ -163,6 +176,14 @@ private fun Connect() {
     if (busy) CircularProgressIndicator(Modifier.padding(Edge).size(28.dp))
     failed?.let { Text(stringResource(it), Modifier.padding(horizontal = 36.dp, vertical = 16.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
     if (askLogin) LoginDialog { askLogin = false }
+}
+
+private fun Throwable?.isHopeless() =
+    (this as? ApiException)?.statusCode in listOf(CommonStatusCodes.DEVELOPER_ERROR, CommonStatusCodes.API_NOT_CONNECTED)
+
+private fun driveProblem(error: Throwable): Int {
+    Log.w("SyncScreen", "Drive", error)
+    return if ((error.cause ?: error).isHopeless() || "28444" in error.toString()) R.string.drive_unregistered else R.string.drive_failed
 }
 
 private fun problem(error: Throwable) = (error as? CloudException)?.problem?.text ?: R.string.sync_server

@@ -1,12 +1,13 @@
-**New**
-- **Cloud sync** to your own WebDAV cloud (Nextcloud and others): after each call, every few hours, at a set time, or by hand. **Google Drive** is in the app but does not connect yet, because its registration with Google is not finished.
-- **A precise wave:** zoom in, drag to the exact moment, and see times down to a tenth of a second.
-- **Trim** a recording and share just that part.
-- **Bookmarks, notes and stars,** and filters by person, app and date.
-- **Names for internet calls** fixes calls that showed no name. Turn it on in the settings. You can also rename any recording.
-- **Updates inside the app,** with a notification if you want one.
+**New design**
+- **Every call has its own shape,** drawn from its sound, in the colour of the person you talked to.
+- **A new player** in that colour. The shape behind it moves with the voices, and all tools are in one bar.
+- **Everything within reach of your thumb:** calls, starred calls, settings and search are in one bar at the bottom.
+- **Tap a face** to see only that person's calls.
+- Smooth, springy movement throughout, in light and dark.
 
-**Changed:** the app now has internet permission, for cloud sync and update checks only. Both are off until you turn them on.
+**Changed**
+- The app no longer asks whether you heard both voices. If the other person is quiet, change the microphone mode in the settings.
+- Google Drive is shown only on phones where it can be used. Its registration with Google is not finished, so it may not connect yet. WebDAV sync works.
 
 **Install:** download `open-call-recorder.apk` on a phone with Android 8 or newer and open it. It updates earlier versions and keeps your recordings.
 

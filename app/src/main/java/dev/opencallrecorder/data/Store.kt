@@ -32,8 +32,6 @@ data class Recording(
     val source: Int,
     /** False when Android only gave us silence. */
     val heard: Boolean,
-    /** The user's answer to "can you hear both voices?", or null if not answered. */
-    val bothVoices: Boolean?,
     val bars: List<Int>,
     val note: String?,
     val starred: Boolean,
@@ -120,12 +118,6 @@ object Store {
             Sync.recordingSaved(app)
             measurer.execute { runCatching { Levels.load(File(folder, "$startedAt.m4a")) } }
         }
-    }
-
-    fun answerBothVoices(recording: Recording, heardBoth: Boolean) = run {
-        val values = ContentValues().apply { put("both_voices", heardBoth) }
-        db.update("recordings", values, "started_at = ?", arrayOf(recording.id.toString()))
-        reload()
     }
 
     /** Gives a recording the user's own name. A blank one brings back the name of the caller. */
@@ -240,7 +232,6 @@ object Store {
                     incoming = it.getInt(4) == 1,
                     source = it.getInt(5),
                     heard = it.getInt(6) == 1,
-                    bothVoices = if (it.isNull(7)) null else it.getInt(7) == 1,
                     bars = it.getBlob(8)?.map { b -> b.toInt() and 0xFF }.orEmpty(),
                     app = it.getString(9),
                     note = it.getString(10),

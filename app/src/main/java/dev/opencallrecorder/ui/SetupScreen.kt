@@ -14,6 +14,7 @@ import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -189,7 +190,7 @@ private fun Step(number: Int, title: String, done: Boolean, current: Boolean, la
             }
             if (!last) Box(Modifier.padding(vertical = 6.dp).width(2.dp).weight(1f).background(line, CircleShape))
         }
-        Column(Modifier.weight(1f).padding(top = 6.dp, bottom = 30.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).animateContentSize(Springs.calm()).padding(top = 6.dp, bottom = 30.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 title,
                 style = MaterialTheme.typography.titleMedium,

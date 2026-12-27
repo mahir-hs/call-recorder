@@ -93,9 +93,6 @@ object Prefs {
         if (source in sources) prefs.edit { remove("source") }
     }
 
-    /** The mode to try after [source] did not catch both voices, or null when none are left. */
-    fun sourceAfter(source: Int): Int? = AudioSources.after(source, blocked = blockedSources)
-
     var setupSeen: Boolean
         get() = prefs.getBoolean("setup_seen", false)
         set(value) = prefs.edit { putBoolean("setup_seen", value) }

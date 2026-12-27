@@ -6,16 +6,37 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.text.format.DateUtils
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +45,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,10 +57,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -48,6 +68,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -57,20 +78,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -83,7 +113,6 @@ import dev.opencallrecorder.audio.Levels
 import dev.opencallrecorder.audio.M4a
 import dev.opencallrecorder.data.Bookmark
 import dev.opencallrecorder.data.PhoneFolder
-import dev.opencallrecorder.data.Prefs
 import dev.opencallrecorder.data.Recording
 import dev.opencallrecorder.data.Store
 import java.io.File
@@ -94,53 +123,93 @@ import kotlinx.coroutines.withContext
 
 private val speeds = listOf(1f, 1.5f, 2f, 0.5f)
 
-/** Always bottle green, in light and dark mode: the recording is the one thing to look at. */
+/** Always dark and in the person's colour: the voice is the one thing to look at. */
 @Composable
 fun PlayerScreen(recording: Recording, onBack: () -> Unit) {
     val context = LocalContext.current
     val title = recording.title()
-    var part by remember(recording.id) { mutableStateOf<IntRange?>(null) }
+    val tone = toneOf(recording.name)
+    val sound = remember(recording.id) {
+        val player = MediaPlayer()
+        runCatching {
+            player.setDataSource(recording.file.path)
+            player.prepare()
+            Sound(player, player.duration.coerceAtLeast(1))
+        }.onFailure { player.release() }.getOrNull()
+    }
+    val length = sound?.length ?: 1
+    val levels by produceState(WaveLevels(ByteArray(0), recording.bars, length), recording.id) {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                value = WaveLevels(Levels.load(recording.file) { value = WaveLevels(it, recording.bars, length) }, recording.bars, length)
+            }
+        }
+    }
     LightStatusIcons()
 
-    Column(Modifier.fillMaxSize().background(Brand.Bottle)) {
-        PlayerBar(recording, title, onBack)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Column(Modifier.padding(horizontal = Edge)) {
-                Text(
-                    title,
-                    Modifier.padding(top = 12.dp),
-                    style = MaterialTheme.typography.displaySmall,
-                    color = Color.White,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val time = DateUtils.formatDateTime(
-                    context, recording.startedAt,
-                    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR,
-                )
-                if (recording.name != null && recording.number != null) {
-                    Text(recording.number, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyLarge, color = Color.White)
-                }
-                Text(
-                    stringResource(R.string.call_details, recording.kind(), time),
-                    Modifier.padding(top = 6.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Brand.Mist,
-                )
-                if (recording.app != null && recording.name == null && !CallNames.isAllowed(context)) {
-                    TextButton(onClick = { runCatching { context.startActivity(CallNames.settings(context)) } }, contentPadding = PaddingValues(vertical = 8.dp)) {
-                        Text(stringResource(R.string.show_names), color = Brand.Sky)
-                    }
+    Box(Modifier.flies("card" + recording.id, 28.dp).fillMaxSize().background(tone.deep)) {
+        Glow(tone, recording.bars) { if (sound == null || !sound.playing) null else levels.near(sound.position) }
+        Column(Modifier.fillMaxSize()) {
+            PlayerBar(recording, title, onBack)
+            Row(
+                Modifier.padding(start = Edge, end = Edge, top = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                VoiceMark(recording.name, recording.bars, recording.symbol, 76.dp, Modifier.flies("face" + recording.id))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(title, style = MaterialTheme.typography.headlineMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val time = DateUtils.formatDateTime(context, recording.startedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH)
+                    val soft = lerp(tone.glow, Color.White, 0.45f)
+                    Text(stringResource(R.string.call_details, recording.kind(), time), style = MaterialTheme.typography.bodyMedium, color = soft)
+                    if (recording.name != null && recording.number != null) Text(recording.number, style = MaterialTheme.typography.bodyMedium, color = soft)
                 }
             }
-            Playback(recording, title, part) { part = it }
+            if (recording.app != null && recording.name == null && !CallNames.isAllowed(context)) {
+                TextButton(
+                    onClick = { runCatching { context.startActivity(CallNames.settings(context)) } },
+                    Modifier.padding(horizontal = Edge), contentPadding = PaddingValues(vertical = 8.dp),
+                ) { Text(stringResource(R.string.show_names), color = tone.glow) }
+            }
+            if (sound == null) {
+                Text(stringResource(R.string.cannot_play), Modifier.padding(Edge), style = MaterialTheme.typography.bodyLarge, color = Color.White)
+            } else {
+                Playback(recording, title, tone, sound, levels)
+            }
         }
-        // Trimming needs the room, with the wave still in view.
-        if (part == null) BothVoices(recording) else Spacer(Modifier.navigationBarsPadding())
     }
 }
 
-/** White clock and battery icons while the green screen is open. */
+/** The shape of this call, very large behind it. It swells with the voices. [level] is 0 to 1, or null while nothing plays. */
+@Composable
+private fun Glow(tone: Tone, bars: List<Int>, level: () -> Float?) {
+    val now by remember { derivedStateOf { level() ?: 0.2f } }
+    val swell by animateFloatAsState(now, spring(dampingRatio = 0.7f, stiffness = 110f), label = "swell")
+    var turn by remember { mutableFloatStateOf(0f) }
+    val moving by remember { derivedStateOf { level() != null } }
+    LaunchedEffect(moving) {
+        var last = 0L
+        while (moving) withFrameMillis {
+            if (last != 0L) turn += (it - last) * 0.00012f
+            last = it
+        }
+    }
+    val bloom = remember(bars) { Bloom(bars) }
+    val path = remember { Path() }
+    Canvas(Modifier.fillMaxSize()) {
+        val middle = Offset(size.width * 0.5f, size.height * 0.40f)
+        val reach = size.width * 0.62f
+        fun layer(scale: Float, depth: Float, way: Float, strength: Float) {
+            val radius = reach * scale
+            bloom.into(path, middle, radius, depth, turn * way)
+            drawPath(path, Brush.radialGradient(listOf(tone.base.copy(alpha = strength), tone.base.copy(alpha = strength * 0.35f)), middle, radius))
+        }
+        layer(1.02f + 0.42f * swell, 0.34f, 1f, 0.30f + 0.15f * swell)
+        layer(0.78f + 0.34f * swell, 0.36f, -1f, 0.38f + 0.20f * swell)
+        layer(0.50f + 0.26f * swell, 0.38f, 1.6f, 0.45f + 0.30f * swell)
+    }
+}
+
+/** White clock and battery icons while the player is open. */
 @Composable
 private fun LightStatusIcons() {
     val window = LocalActivity.current?.window ?: return
@@ -226,7 +295,7 @@ private fun PlayerBar(recording: Recording, title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun PlainButton(icon: Int, label: Int, size: Int = 24, onClick: () -> Unit) = IconButton(onClick) {
+private fun PlainButton(icon: Int, label: Int, size: Int = 24, room: Int = 48, onClick: () -> Unit) = IconButton(onClick, Modifier.size(room.dp)) {
     Icon(painterResource(icon), stringResource(label), Modifier.size(size.dp), tint = Color.White)
 }
 
@@ -279,19 +348,13 @@ private class Sound(private val player: MediaPlayer, val length: Int) {
 }
 
 @Composable
-private fun Playback(recording: Recording, title: String, part: IntRange?, onPart: (IntRange?) -> Unit) {
-    val sound = remember(recording.id) {
-        val player = MediaPlayer()
-        runCatching {
-            player.setDataSource(recording.file.path)
-            player.prepare()
-            Sound(player, player.duration.coerceAtLeast(1))
-        }.onFailure { player.release() }.getOrNull()
-    }
-    if (sound == null) {
-        Text(stringResource(R.string.cannot_play), Modifier.padding(Edge), style = MaterialTheme.typography.bodyLarge, color = Color.White)
-        return
-    }
+private fun ColumnScope.Playback(recording: Recording, title: String, tone: Tone, sound: Sound, levels: WaveLevels) {
+    val touch = LocalHapticFeedback.current
+    var part by remember(recording.id) { mutableStateOf<IntRange?>(null) }
+    var span by rememberSaveable(recording.id) { mutableFloatStateOf(firstSpan(sound.length)) }
+    var bookmark by remember { mutableStateOf<Bookmark?>(null) }
+    var editNote by remember { mutableStateOf(false) }
+
     DisposableEffect(sound) { onDispose { sound.close() } }
     LifecycleStartEffect(sound) { onStopOrDispose { sound.pause() } }
     LaunchedEffect(sound.playing, sound.dragging) {
@@ -300,81 +363,101 @@ private fun Playback(recording: Recording, title: String, part: IntRange?, onPar
             delay(16)
         }
     }
+    BackHandler(part != null) { part = null }
+    val grown = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { grown.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 90f)) }
 
-    val levels by produceState(WaveLevels(ByteArray(0), recording.bars, sound.length), recording.id) {
-        withContext(Dispatchers.IO) {
-            runCatching {
-                value = WaveLevels(Levels.load(recording.file) { value = WaveLevels(it, recording.bars, sound.length) }, recording.bars, sound.length)
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        PreciseWave(
+            levels, sound.length, sound.position, span, tone,
+            marks = recording.bookmarks.map { it.atMs },
+            part = part,
+            grown = grown.value,
+            onZoom = { span = zoomed(span, it, sound.length) },
+            onMove = {
+                sound.dragging = true
+                sound.position = it
+            },
+            onMoved = {
+                sound.go(sound.position)
+                sound.dragging = false
+            },
+            modifier = Modifier.fillMaxWidth().padding(top = 26.dp).height(210.dp).clearAndSetSemantics {}, // The overview below is the one for screen readers.
+        )
+        Column(Modifier.padding(horizontal = Edge)) {
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                PlainButton(R.drawable.ic_remove, R.string.zoom_out, 20) { span = zoomed(span, 0.5f, sound.length) }
+                Text(formatPrecise(sound.position), Modifier.weight(1f), style = MaterialTheme.typography.displaySmall, color = Color.White, textAlign = TextAlign.Center)
+                PlainButton(R.drawable.ic_add, R.string.zoom_in, 20) { span = zoomed(span, 2f, sound.length) }
             }
+            Overview(recording, sound, tone)
+            // While trimming, its own panel has what is needed, and needs the room.
+            AnimatedVisibility(part == null) { Controls(sound, tone) }
+            recording.note?.let {
+                Panel(Modifier.clickable { editNote = true }) {
+                    Text(stringResource(R.string.note), style = MaterialTheme.typography.labelMedium, color = tone.glow)
+                    Text(it, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+            if (recording.bookmarks.isNotEmpty()) {
+                Panel(Modifier.animateContentSize(Springs.calm())) {
+                    recording.bookmarks.forEach { mark ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(CircleShape).clickable {
+                                touch.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                sound.go(mark.atMs)
+                            },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Text(formatPrecise(mark.atMs), style = MaterialTheme.typography.labelLarge, color = tone.glow)
+                            Text(mark.text.ifEmpty { stringResource(R.string.bookmark) }, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            PlainButton(R.drawable.ic_note, R.string.edit_bookmark, 18) { bookmark = mark }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
         }
     }
-    var span by rememberSaveable(recording.id) { mutableFloatStateOf(firstSpan(sound.length)) }
-    var bookmark by remember { mutableStateOf<Bookmark?>(null) }
-    var editNote by remember { mutableStateOf(false) }
 
-    PreciseWave(
-        levels, sound.length, sound.position, span,
-        marks = recording.bookmarks.map { it.atMs },
-        part = part,
-        onZoom = { span = zoomed(span, it, sound.length) },
-        onMove = {
-            sound.dragging = true
-            sound.position = it
+    AnimatedContent(
+        part != null,
+        Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+        transitionSpec = {
+            (fadeIn(Springs.calm()) + slideInVertically(Springs.calm()) { it / 3 }) togetherWith fadeOut(Springs.quick()) using SizeTransform(clip = false)
         },
-        onMoved = {
-            sound.go(sound.position)
-            sound.dragging = false
-        },
-        modifier = Modifier.fillMaxWidth().padding(top = 24.dp).height(196.dp).clearAndSetSemantics {}, // The overview below is the one for screen readers.
-    )
-
-    Column(Modifier.padding(horizontal = Edge)) {
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(formatPrecise(sound.position), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, color = Color.White)
-            PlainButton(R.drawable.ic_remove, R.string.zoom_out, 20) { span = zoomed(span, 0.5f, sound.length) }
-            PlainButton(R.drawable.ic_add, R.string.zoom_in, 20) { span = zoomed(span, 2f, sound.length) }
-        }
-        Overview(recording, sound)
-        Controls(sound)
-
-        if (part != null) {
-            PartPanel(recording, title, sound, part, onChange = onPart, onClose = { onPart(null) })
-        } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Action(R.drawable.ic_bookmark, R.string.bookmark) {
-                    sound.pause()
-                    bookmark = Bookmark(sound.position, "")
-                }
-                Action(R.drawable.ic_note, if (recording.note == null) R.string.add_note else R.string.edit_note) { editNote = true }
-                Action(R.drawable.ic_cut, R.string.trim) {
-                    sound.pause()
-                    val start = sound.position.coerceAtMost((sound.length - 1000).coerceAtLeast(0))
-                    onPart(start..(start + 15_000).coerceAtMost(sound.length))
-                }
-            }
-            recording.note?.let {
-                Text(
-                    it,
-                    Modifier.fillMaxWidth().clickable { editNote = true }.padding(vertical = 16.dp),
-                    style = MaterialTheme.typography.bodyLarge, color = Color.White,
-                )
-            }
-            recording.bookmarks.forEach { mark ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { sound.go(mark.atMs) }.padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Text(formatPrecise(mark.atMs), style = MaterialTheme.typography.labelLarge, color = Brand.Sky)
-                    Text(
-                        mark.text.ifEmpty { stringResource(R.string.bookmark) }, Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyLarge, color = Color.White,
-                    )
-                    PlainButton(R.drawable.ic_note, R.string.edit_bookmark, 18) { bookmark = mark }
+        contentAlignment = Alignment.BottomCenter,
+        label = "tools",
+    ) { trimming ->
+        val chosen = part
+        if (trimming && chosen != null) {
+            PartPanel(recording, title, tone, sound, chosen, onChange = { part = it }, onClose = { part = null })
+        } else if (!trimming) {
+            Surface(Modifier.fillMaxWidth(), RoundedCornerShape(32.dp), Color.White.copy(alpha = 0.12f), Color.White) {
+                Row(Modifier.padding(6.dp)) {
+                    Tool(R.string.bookmark, {
+                        touch.performHapticFeedback(HapticFeedbackType.LongPress)
+                        sound.pause()
+                        bookmark = Bookmark(sound.position, "")
+                    }) { AppIcon(R.drawable.ic_bookmark, null) }
+                    Tool(R.string.note, { editNote = true }) { AppIcon(R.drawable.ic_note, null) }
+                    Tool(R.string.trim, {
+                        sound.pause()
+                        val start = sound.position.coerceAtMost((sound.length - 1000).coerceAtLeast(0))
+                        part = start..(start + 15_000).coerceAtMost(sound.length)
+                    }) { AppIcon(R.drawable.ic_cut, null) }
+                    Tool(R.string.speed_short, {
+                        touch.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        sound.changeSpeed()
+                    }) {
+                        AnimatedContent(sound.speed, transitionSpec = { slideInVertically(Springs.bouncy()) { it } + fadeIn() togetherWith slideOutVertically { -it } + fadeOut() }, label = "speed") {
+                            Text("${if (it % 1 == 0f) it.toInt() else it}×", style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
                 }
             }
         }
-        Spacer(Modifier.height(28.dp))
     }
 
     bookmark?.let { mark ->
@@ -393,12 +476,31 @@ private fun Playback(recording: Recording, title: String, part: IntRange?, onPar
     }
 }
 
+@Composable
+private fun Panel(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) = Surface(
+    Modifier.fillMaxWidth().padding(bottom = 10.dp), RoundedCornerShape(24.dp), Color.White.copy(alpha = 0.09f), Color.White,
+) { Column(modifier.padding(horizontal = 18.dp, vertical = 12.dp), content = content) }
+
+/** An icon over its name, so that nobody has to guess. */
+@Composable
+private fun RowScope.Tool(label: Int, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    val touch = remember { MutableInteractionSource() }
+    Column(
+        Modifier.weight(1f).gives(touch, 0.88f).clip(RoundedCornerShape(26.dp)).clickable(touch, LocalIndication.current, role = Role.Button, onClick = onClick).padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Box(Modifier.height(26.dp), contentAlignment = Alignment.Center) { icon() }
+        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+    }
+}
+
 /** The whole call at once, for big jumps. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Overview(recording: Recording, sound: Sound) {
+private fun Overview(recording: Recording, sound: Sound, tone: Tone) {
     val label = stringResource(R.string.position)
     val length = sound.length.toFloat()
+    val soft = lerp(tone.glow, Color.White, 0.45f)
     Slider(
         value = sound.position.toFloat().coerceIn(0f, length),
         onValueChange = {
@@ -410,62 +512,61 @@ private fun Overview(recording: Recording, sound: Sound) {
             sound.dragging = false
         },
         valueRange = 0f..length,
-        modifier = Modifier.fillMaxWidth().semantics {
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).semantics {
             contentDescription = label
             stateDescription = formatDuration(sound.position.toLong())
         },
-        thumb = { Spacer(Modifier.size(1.dp, 36.dp)) },
+        thumb = { Spacer(Modifier.size(1.dp, 34.dp)) },
         track = {
             SoundWave(
-                recording.bars, bars = 72,
-                played = Color.White.copy(alpha = 0.75f),
+                recording.bars, bars = 64,
+                played = tone.glow,
                 ahead = Color.White.copy(alpha = 0.25f),
                 progress = sound.position / length,
-                playhead = Brand.Red,
-                modifier = Modifier.fillMaxWidth().height(36.dp),
+                modifier = Modifier.fillMaxWidth().height(34.dp),
             )
         },
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(formatDuration(0), style = MaterialTheme.typography.labelMedium, color = Brand.Mist)
-        Text(formatDuration(sound.length.toLong()), style = MaterialTheme.typography.labelMedium, color = Brand.Mist)
+        Text(formatDuration(sound.position.toLong()), style = MaterialTheme.typography.labelMedium, color = soft)
+        Text("−" + formatDuration((sound.length - sound.position).toLong()), style = MaterialTheme.typography.labelMedium, color = soft)
     }
 }
 
 @Composable
-private fun Controls(sound: Sound) = Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
-    Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-        PlainButton(R.drawable.ic_rewind, R.string.back_ten, 30) { sound.go(sound.position - 10_000) }
-        FilledIconButton(
-            onClick = { if (sound.playing) sound.pause() else sound.play() },
-            modifier = Modifier.size(80.dp),
-            shape = CircleShape,
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Brand.Bottle),
-        ) {
-            Icon(
-                painterResource(if (sound.playing) R.drawable.ic_pause else R.drawable.ic_play),
-                stringResource(if (sound.playing) R.string.pause else R.string.play),
-                Modifier.size(38.dp),
-            )
+private fun Controls(sound: Sound, tone: Tone) = Row(
+    Modifier.fillMaxWidth().padding(vertical = 18.dp),
+    horizontalArrangement = Arrangement.spacedBy(26.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+) {
+    val haptic = LocalHapticFeedback.current
+    val touch = remember { MutableInteractionSource() }
+    PlainButton(R.drawable.ic_rewind, R.string.back_ten, 32, 56) { sound.go(sound.position - 10_000) }
+    // Round when it waits, squarer while it plays.
+    val corner by animateDpAsState(if (sound.playing) 28.dp else 44.dp, Springs.bouncy(), label = "play")
+    val wide by animateDpAsState(if (sound.playing) 104.dp else 88.dp, Springs.bouncy(), label = "play")
+    Surface(
+        {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            if (sound.playing) sound.pause() else sound.play()
+        },
+        Modifier.size(wide, 88.dp).gives(touch, 0.9f),
+        shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)), color = Color.White, contentColor = tone.deep, interactionSource = touch,
+    ) {
+        AnimatedContent(
+            sound.playing, contentAlignment = Alignment.Center,
+            transitionSpec = { scaleIn(Springs.bouncy(), 0.5f) + fadeIn() togetherWith scaleOut(targetScale = 0.5f) + fadeOut() }, label = "icon",
+        ) { playing ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(painterResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play), stringResource(if (playing) R.string.pause else R.string.play), Modifier.size(42.dp))
+            }
         }
-        PlainButton(R.drawable.ic_forward, R.string.forward_ten, 30) { sound.go(sound.position + 10_000) }
     }
-    val label = stringResource(R.string.speed)
-    TextButton(onClick = sound::changeSpeed, modifier = Modifier.align(Alignment.CenterEnd).semantics { contentDescription = label }) {
-        val speed = sound.speed
-        Text("${if (speed % 1 == 0f) speed.toInt() else speed}×", style = MaterialTheme.typography.labelLarge, color = Color.White)
-    }
+    PlainButton(R.drawable.ic_forward, R.string.forward_ten, 32, 56) { sound.go(sound.position + 10_000) }
 }
 
+/** Picks a part with the middle line, which is far more exact than dragging its ends with a finger. */
 @Composable
-private fun Action(icon: Int, label: Int, onClick: () -> Unit) = TextButton(onClick, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
-    Icon(painterResource(icon), null, Modifier.size(18.dp), tint = Color.White)
-    Text(stringResource(label), Modifier.padding(start = 8.dp), color = Color.White)
-}
-
-/** Picks a part with the red line, which is far more exact than dragging its ends with a finger. */
-@Composable
-private fun PartPanel(recording: Recording, title: String, sound: Sound, part: IntRange, onChange: (IntRange) -> Unit, onClose: () -> Unit) {
+private fun PartPanel(recording: Recording, title: String, tone: Tone, sound: Sound, part: IntRange, onChange: (IntRange) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val name = PhoneFolder.fileName(stringResource(R.string.part_name, title), recording.startedAt)
@@ -488,13 +589,13 @@ private fun PartPanel(recording: Recording, title: String, sound: Sound, part: I
         if (uri != null) make { scope.launch { copyTo(context, it, uri) } }
     }
 
-    Surface(Modifier.fillMaxWidth().padding(top = 4.dp), shape = RoundedCornerShape(24.dp), color = Color.White.copy(alpha = 0.10f), contentColor = Color.White) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(32.dp), color = Color.White.copy(alpha = 0.12f), contentColor = Color.White) {
         Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.trim_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                PlainButton(R.drawable.ic_close, R.string.close, 20, onClose)
+                PlainButton(R.drawable.ic_close, R.string.close, 20, onClick = onClose)
             }
-            Text(stringResource(R.string.trim_help), style = MaterialTheme.typography.bodyMedium, color = Brand.Mist)
+            Text(stringResource(R.string.trim_help), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f))
             // The shortest part is half a second.
             Row(Modifier.padding(top = 12.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 End(R.string.part_start, part.first, Modifier.weight(1f), { sound.go(part.first) }) {
@@ -517,7 +618,7 @@ private fun PartPanel(recording: Recording, title: String, sound: Sound, part: I
                 Spacer(Modifier.weight(1f))
                 Button(
                     onClick = { make { share(context, it, name) } },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand.Bottle),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = tone.deep),
                 ) { Text(stringResource(R.string.share)) }
             }
         }
@@ -529,7 +630,7 @@ private fun PartPanel(recording: Recording, title: String, sound: Sound, part: I
 private fun End(label: Int, at: Int, modifier: Modifier, onShow: () -> Unit, onSet: () -> Unit) =
     Row(modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.08f)), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).clickable(onClick = onShow).padding(start = 14.dp, top = 10.dp, bottom = 10.dp)) {
-            Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = Brand.Mist)
+            Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.75f))
             Text(formatPrecise(at), style = MaterialTheme.typography.titleMedium)
         }
         TextButton(onSet, contentPadding = PaddingValues(horizontal = 12.dp)) { Text(stringResource(R.string.set_here), color = Color.White) }
@@ -572,45 +673,6 @@ private fun TextDialog(
         },
     )
 }
-
-/** The app cannot tell by itself whether the other person was caught, so the user's answer picks the microphone mode. */
-@Composable
-private fun BothVoices(recording: Recording) {
-    if (recording.source < 0) return Spacer(Modifier.navigationBarsPadding())
-    // An answer from an earlier visit is no longer news.
-    val answered = remember(recording.id) { recording.bothVoices != null }
-    if (answered) return Spacer(Modifier.navigationBarsPadding())
-    val next = Prefs.sourceAfter(recording.source)
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.navigationBarsPadding().padding(horizontal = Edge, vertical = 24.dp)) {
-            when (recording.bothVoices) {
-                null -> {
-                    Text(stringResource(R.string.both_question), style = MaterialTheme.typography.titleMedium)
-                    Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        val quiet = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                        Button(onClick = {
-                            Prefs.source = recording.source
-                            Store.answerBothVoices(recording, true)
-                        }, Modifier.weight(1f).height(52.dp)) { Text(stringResource(R.string.yes)) }
-                        Button(onClick = {
-                            Prefs.source = next
-                            Store.answerBothVoices(recording, false)
-                        }, Modifier.weight(1f).height(52.dp), colors = quiet) { Text(stringResource(R.string.no)) }
-                    }
-                }
-                true -> Answer(R.string.both_yes)
-                false -> Answer(if (next != null) R.string.both_next else R.string.both_none)
-            }
-        }
-    }
-}
-
-@Composable
-private fun Answer(text: Int) =
-    Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 private suspend fun copyTo(context: Context, file: File, target: Uri) {
     val saved = withContext(Dispatchers.IO) {

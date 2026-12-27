@@ -20,10 +20,6 @@ object AudioSources {
     fun startingWith(preferred: Int?, all: List<Int> = candidates()): List<Int> =
         if (preferred == null || preferred !in all) all else listOf(preferred) + (all - preferred)
 
-    /** The one to try after [source] did not catch both voices, or null when none are left. */
-    fun after(source: Int, all: List<Int> = candidates(), blocked: Set<Int> = emptySet()): Int? =
-        all.drop(all.indexOf(source) + 1).firstOrNull { it !in blocked }
-
     /** The best mode reported for this phone in assets/phones.json, if someone has tested it. */
     fun knownForThisPhone(context: Context): Int? = runCatching {
         val phones = JSONArray(context.assets.open("phones.json").bufferedReader().use { it.readText() })

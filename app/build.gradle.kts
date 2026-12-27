@@ -15,8 +15,8 @@ android {
         applicationId = "dev.opencallrecorder"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
     }
 
     // The release key lives outside the repo. CALL_RECORDER_SIGNING points to a properties file with

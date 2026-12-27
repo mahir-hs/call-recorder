@@ -97,13 +97,9 @@ class AudioTest {
     }
 
     @Test
-    fun `preferred source goes first and each no moves on`() {
+    fun `preferred source goes first`() {
         val all = AudioSources.candidates(sdk = 34)
         assertEquals(all.size, AudioSources.startingWith(all[2], all).toSet().size)
         assertEquals(all[2], AudioSources.startingWith(all[2], all).first())
-        assertEquals(all[1], AudioSources.after(all[0], all))
-        assertNull(AudioSources.after(all.last(), all))
-        assertEquals(all[2], AudioSources.after(all[0], all, blocked = setOf(all[1])))
-        assertNull(AudioSources.after(all[0], all, blocked = all.drop(1).toSet()))
     }
 }

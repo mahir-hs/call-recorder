@@ -11,7 +11,7 @@ import org.junit.Test
 fun call(
     id: Long = 0, name: String? = "Rina", number: String? = null, app: String? = null, note: String? = null,
     starred: Boolean = false, bookmarks: List<Bookmark> = emptyList(), syncedAt: Long? = null, seconds: Int = 60,
-) = Recording(id, File("x"), id, seconds * 1000L, number, name, true, app, 1, true, null, emptyList(), note, starred, bookmarks, syncedAt)
+) = Recording(id, File("x"), id, seconds * 1000L, number, name, true, app, 1, true, emptyList(), note, starred, bookmarks, syncedAt)
 
 class CallFilterTest {
     private fun CallFilter.has(recording: Recording) = fits(recording, ZoneOffset.UTC)

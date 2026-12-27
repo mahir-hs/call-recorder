@@ -21,7 +21,12 @@
     <string name="problem_silent_text">This phone blocked the microphone during the call. Turn the Open Call Recorder accessibility switch off and on, then try again.</string>
 
     <!-- Recordings -->
-    <string name="recordings">Recordings</string>
+    <string name="calls">Calls</string>
+    <string name="ready">Ready. Your next call will be recorded.</string>
+    <string name="search_hint">Name, number or note</string>
+    <string name="no_stars">Nothing starred yet</string>
+    <string name="no_stars_text">Open a call and tap the star to keep it here.</string>
+    <string name="no_matches_text">Try another name, app or date.</string>
     <string name="search">Search names, numbers and notes</string>
     <string name="close_search">Close search</string>
     <plurals name="calls_saved">
@@ -101,12 +106,8 @@
     <string name="cannot_play">This recording cannot be played.</string>
     <string name="copy_saved">Copy saved</string>
     <string name="copy_failed">The copy could not be saved</string>
-    <string name="both_question">Can you hear both voices?</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
-    <string name="both_yes">Good. This microphone mode will be used for your next calls.</string>
-    <string name="both_next">The next call will use a different microphone mode. Check it the same way.</string>
-    <string name="both_none">Every microphone mode has been tried. On this phone the other person is recorded best on speaker.</string>
 
     <!-- Setup -->
     <string name="setup">Setup</string>
@@ -188,6 +189,8 @@
     <string name="sync_intro">Keep a copy of your recordings in your own cloud. They go straight there from this phone, and nowhere else.</string>
     <string name="drive">Google Drive</string>
     <string name="drive_text">The app sees only the files it puts there</string>
+    <string name="drive_unregistered">Google does not accept this version of the app yet. You can use WebDAV until it does.</string>
+    <string name="speed_short">Speed</string>
     <string name="drive_failed">Google Drive could not be connected. Check your internet connection and that Google Play services is up to date.</string>
     <string name="webdav">WebDAV</string>
     <string name="webdav_text">Nextcloud, ownCloud, Synology and others</string>
