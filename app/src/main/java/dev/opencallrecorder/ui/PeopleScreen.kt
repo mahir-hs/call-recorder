@@ -32,20 +32,19 @@ import androidx.compose.ui.unit.dp
 import dev.opencallrecorder.R
 import dev.opencallrecorder.data.CallInfo
 import dev.opencallrecorder.data.Person
-import dev.opencallrecorder.data.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun PeopleScreen(onBack: () -> Unit) {
+fun PeopleScreen(initial: List<Person>, onChange: (List<Person>) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
-    var chosen by remember { mutableStateOf(Prefs.chosen) }
+    var chosen by remember { mutableStateOf(initial) }
     val people by produceState<List<Person>?>(null) {
         val contacts = withContext(Dispatchers.IO) { CallInfo.people(context) }
         // Someone's number may have changed since they were chosen. People no longer in the contacts stay listed.
         chosen = chosen.map { old -> contacts.firstOrNull { it.name == old.name } ?: old }
-        Prefs.chosen = chosen
+        onChange(chosen)
         value = chosen.filter { old -> contacts.none { it.name == old.name } } + contacts
     }
 
@@ -63,7 +62,7 @@ fun PeopleScreen(onBack: () -> Unit) {
                 items(all.filter { it.name.contains(query.trim(), ignoreCase = true) }, key = { it.name }) { person ->
                     PersonRow(person, chosen.any { it.name == person.name }) { on ->
                         chosen = if (on) chosen + person else chosen.filterNot { it.name == person.name }
-                        Prefs.chosen = chosen
+                        onChange(chosen)
                     }
                 }
             }

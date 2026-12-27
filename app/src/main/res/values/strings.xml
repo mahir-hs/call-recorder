@@ -4,10 +4,11 @@
 
     <!-- Accessibility settings -->
     <string name="service_summary">Records your phone calls</string>
-    <string name="service_description">Android only lets an app use the microphone during a call when this switch is on. Open Call Recorder cannot read your screen or what you type, and it has no internet access. To name internet calls, it sees notifications from calling apps such as WhatsApp and uses only those about calls. You can turn that off in its settings.</string>
+    <string name="service_description">Android only lets an app use the microphone during a call when this switch is on. Open Call Recorder cannot read your screen or what you type. Your calls stay on this phone unless you turn on cloud sync. To name internet calls, it sees notifications from calling apps such as WhatsApp and uses only those about calls. You can turn that off in its settings.</string>
 
     <!-- Notifications -->
     <string name="channel_call">Call in progress</string>
+    <string name="channel_update">New versions</string>
     <string name="channel_problem">Recording problems</string>
     <string name="notification_recording">Recording call</string>
     <string name="notification_not_recording">Call not being recorded</string>
@@ -21,7 +22,7 @@
 
     <!-- Recordings -->
     <string name="recordings">Recordings</string>
-    <string name="search">Search name, number or app</string>
+    <string name="search">Search names, numbers and notes</string>
     <string name="close_search">Close search</string>
     <plurals name="calls_saved">
         <item quantity="one">%1$d call saved on this phone</item>
@@ -41,7 +42,17 @@
     <string name="call_details">%1$s, %2$s</string>
     <string name="empty_title">No recordings yet</string>
     <string name="empty_text">Make or answer a call. It appears here when you hang up.</string>
-    <string name="no_matches">No recordings match “%1$s”.</string>
+    <string name="no_matches">No recordings match.</string>
+    <string name="starred">Starred</string>
+    <string name="person">Person</string>
+    <string name="date">Date</string>
+    <string name="sim_calls">Phone calls</string>
+    <string name="last_days">Last %1$d days</string>
+    <string name="choose_dates">Choose dates</string>
+    <string name="show">Show</string>
+    <string name="show_all">Show all</string>
+    <string name="clear_filters">Clear</string>
+    <string name="in_cloud">In the cloud</string>
     <string name="recording_now">Recording this call</string>
     <string name="setup_needed">Calls are not being recorded</string>
     <string name="finish_setup">Finish setup</string>
@@ -51,6 +62,32 @@
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="position">Playback position</string>
+    <string name="add_star">Add star</string>
+    <string name="remove_star">Remove star</string>
+    <string name="rename">Rename</string>
+    <string name="rename_hint">Leave empty for the original name</string>
+    <string name="show_names">Show names for calls like this</string>
+    <string name="zoom_in">Zoom in</string>
+    <string name="zoom_out">Zoom out</string>
+    <string name="bookmark">Bookmark</string>
+    <string name="bookmark_at">Bookmark at %1$s</string>
+    <string name="bookmark_hint">What happens here? (optional)</string>
+    <string name="edit_bookmark">Edit bookmark</string>
+    <string name="note">Note</string>
+    <string name="add_note">Add note</string>
+    <string name="edit_note">Edit note</string>
+    <string name="note_hint">Anything to remember about this call</string>
+    <string name="trim">Trim</string>
+    <string name="trim_title">Share a part</string>
+    <string name="trim_help">Move the wave, then set the start and end.</string>
+    <string name="part_start">Start</string>
+    <string name="part_end">End</string>
+    <string name="set_here">Set</string>
+    <string name="listen">Listen</string>
+    <string name="part_name">%1$s, part</string>
+    <string name="part_failed">The part could not be cut out</string>
+    <string name="save">Save</string>
+    <string name="close">Close</string>
     <string name="more">More options</string>
     <string name="back_ten">Back 10 seconds</string>
     <string name="forward_ten">Forward 10 seconds</string>
@@ -76,7 +113,7 @@
     <string name="setup_title">Let’s set it up</string>
     <string name="setup_ready">You’re all set</string>
     <string name="setup_row">Permissions and background access</string>
-    <string name="setup_intro">Your calls are recorded on this phone and stay on it. The app has no internet access.</string>
+    <string name="setup_intro">Your calls are recorded on this phone and stay on it, unless you turn on cloud sync or share them yourself.</string>
     <string name="step_permissions">Allow permissions</string>
     <string name="step_permissions_text">Microphone and phone are needed to record. Call log and contacts show who the call was with.</string>
     <string name="allow">Allow</string>
@@ -108,8 +145,8 @@
     <string name="folder_copy">Also save to a phone folder</string>
     <string name="folder_copy_text">New recordings are copied to %1$s. Other apps can open these, and they stay after uninstalling.</string>
     <string name="app">App</string>
-    <string name="updates">Get the latest version</string>
-    <string name="updates_text">You have %1$s. Opens your browser.</string>
+    <string name="updates">App updates</string>
+    <string name="updates_text">You have version %1$s</string>
     <string name="look">Theme</string>
     <string name="look_phone">Same as phone</string>
     <string name="look_light">Light</string>
@@ -139,4 +176,94 @@
     <string name="source_communication">Voice chat</string>
     <string name="source_camcorder">Video</string>
     <string name="about">Free software under the GNU GPL 3.0.</string>
+
+    <!-- Names of internet calls -->
+    <string name="names">Names for internet calls</string>
+    <string name="names_on">On. The app looks at call notifications only.</string>
+    <string name="names_off">Some calls show no name. Allow notification access to fix it.</string>
+
+    <!-- Cloud sync -->
+    <string name="sync">Cloud sync</string>
+    <string name="off">Off</string>
+    <string name="sync_intro">Keep a copy of your recordings in your own cloud. They go straight there from this phone, and nowhere else.</string>
+    <string name="drive">Google Drive</string>
+    <string name="drive_text">The app sees only the files it puts there</string>
+    <string name="drive_failed">Google Drive could not be connected. Check your internet connection and that Google Play services is up to date.</string>
+    <string name="webdav">WebDAV</string>
+    <string name="webdav_text">Nextcloud, ownCloud, Synology and others</string>
+    <string name="webdav_help">Your cloud shows its WebDAV address in its settings. If it offers app passwords, use one of those.</string>
+    <string name="webdav_address">Address</string>
+    <string name="webdav_user">User name</string>
+    <string name="webdav_password">Password</string>
+    <string name="webdav_https">The address must begin with https, so that nobody can read your calls on the way.</string>
+    <string name="webdav_address_wrong">This is not a complete address.</string>
+    <string name="webdav_wrong">The user name or password is wrong.</string>
+    <string name="connect">Connect</string>
+    <string name="connecting">Connecting</string>
+    <string name="sync_offline">The cloud could not be reached.</string>
+    <string name="sync_server">The cloud has a problem right now.</string>
+    <string name="sync_sign_in">The cloud refused the sign-in. Disconnect and connect again.</string>
+    <string name="sync_full">Your cloud is full.</string>
+    <string name="sync_folder">The folder was not found. Check the address.</string>
+    <string name="sync_failed">Recordings are not being synced</string>
+    <string name="syncing">Syncing now</string>
+    <string name="all_synced">Everything is synced</string>
+    <plurals name="calls_waiting">
+        <item quantity="one">%1$d call waiting</item>
+        <item quantity="other">%1$d calls waiting</item>
+    </plurals>
+    <string name="last_sync">Last sync: %1$s</string>
+    <string name="sync_now">Sync now</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="disconnect_title">Disconnect this cloud?</string>
+    <string name="disconnect_text">New recordings are no longer copied. Those already in the cloud stay there.</string>
+    <string name="sync_when">When</string>
+    <string name="sync_automatically">Sync</string>
+    <string name="when_after_call">After each call</string>
+    <string name="when_every">Every few hours</string>
+    <string name="when_at_time">At a set time</string>
+    <string name="when_manual">Only when I tap Sync now</string>
+    <string name="how_often">How often</string>
+    <plurals name="every_hours">
+        <item quantity="one">Every hour</item>
+        <item quantity="other">Every %1$d hours</item>
+    </plurals>
+    <string name="sync_time">Time</string>
+    <string name="sync_only_when">Only when</string>
+    <string name="on_wifi">On Wi-Fi</string>
+    <string name="on_wifi_text">Saves mobile data.</string>
+    <string name="charging">Charging</string>
+    <string name="charging_text">Waits until the phone is plugged in.</string>
+    <string name="battery_ok">Battery is not low</string>
+    <string name="battery_ok_text">Waits while the battery is nearly empty.</string>
+    <string name="sync_what">What to sync</string>
+    <string name="sync_calls">Calls</string>
+    <string name="calls_all">All calls</string>
+    <string name="calls_internet">Internet calls</string>
+    <string name="sync_length">Length</string>
+    <string name="any_length">Any</string>
+    <string name="at_least">At least %1$s</string>
+    <string name="sync_older">Older recordings too</string>
+    <string name="sync_older_text">Also those from before you connected.</string>
+    <string name="sync_note">Only the sound is copied, not notes or bookmarks. Deleting a recording here does not delete it in the cloud. To save battery, Android may start a sync later than planned.</string>
+
+    <!-- Updates -->
+    <string name="you_have">You have version %1$s</string>
+    <string name="update_unknown">Look for a new version</string>
+    <string name="update_checking">Checking</string>
+    <string name="update_newest">You have the newest version</string>
+    <string name="update_failed">That didn’t work. Check your internet connection and try again.</string>
+    <string name="update_new">A new version is out</string>
+    <string name="update_downloading">Downloading</string>
+    <string name="update_ready">Ready to install</string>
+    <string name="update_available">Version %1$s is out</string>
+    <string name="update_tap">Tap to see what’s new and update.</string>
+    <string name="update_view">View</string>
+    <string name="download_version">Download %1$s</string>
+    <string name="install">Install</string>
+    <string name="install_after_call">You can install it when the call has ended.</string>
+    <string name="check_now">Check now</string>
+    <string name="check_daily">Check every day</string>
+    <string name="check_daily_text">Sends a notification when a new version is out.</string>
+    <string name="updates_note">New versions come from this project’s GitHub page. Your recordings and settings stay.</string>
 </resources>

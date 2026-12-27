@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Open Call Recorder: free call recording for Android</title>
-<meta name="description" content="Records your calls automatically and keeps them on your Android phone. Free, open source, no ads, no account, no internet access.">
+<meta name="description" content="Records your calls automatically and keeps them on your Android phone. Free, open source, no ads, no account, and offline unless you turn on cloud sync.">
 <meta name="theme-color" content="#0d4a3a">
 <meta property="og:title" content="Open Call Recorder">
 <meta property="og:description" content="Records your calls automatically and keeps them on your phone. Free and open source.">
@@ -28,7 +28,7 @@
     <h1>Pick up.<br>It’s already recording.</h1>
     <p>Open Call Recorder saves your phone calls automatically and keeps them on your Android phone. No ads, no account, no subscription.</p>
     <a class="button" href="https://github.com/mahir-hs/call-recorder/releases/latest/download/open-call-recorder.apk" data-goatcounter-click="call-recorder-download-top" data-goatcounter-title="Call Recorder: Download button, top">Download for Android</a>
-    <small>Free and open source. 1.6 MB, for Android 8 or newer.</small>
+    <small>Free and open source. 2.4 MB, for Android 8 or newer.</small>
   </div>
   <div class="call" id="call" data-state="idle"><div role="status"><strong></strong><small></small></div><canvas aria-hidden="true"></canvas></div>
   <div class="handset" id="handset" role="button" tabindex="0" aria-label="Pick up the phone">
@@ -59,7 +59,9 @@
   <div>
     <h2 id="a">Your calls go nowhere unless you share them</h2>
     <ul>
-      <li><strong>No internet permission</strong>Android itself blocks the app from going online, so it can’t upload your recordings.</li>
+      <li><strong>Offline until you say so</strong>The app goes online only for cloud sync and update checks. Both are off until you turn them on.</li>
+      <li><strong>Your own cloud, your schedule</strong>Copy recordings to your Google Drive or WebDAV cloud after each call or at a time you pick.</li>
+      <li><strong>Find the exact moment</strong>Zoom into the sound, bookmark it, and share just that part.</li>
       <li><strong>SIM and internet calls</strong>Phone calls, WhatsApp, Messenger, Instagram and more, saved by themselves with the person’s name.</li>
       <li><strong>You choose who</strong>Record everyone, or only the people you pick.</li>
       <li><strong>Lifts quiet voices</strong>The other person is made louder when the microphone hears them faintly.</li>
@@ -79,7 +81,7 @@
     <svg id="coil" aria-hidden="true"><path fill="none" stroke="#ff6b52" stroke-width="7" stroke-linecap="round"/></svg>
     <ol>
       <li><div><h3><b>1</b>Download the app</h3><p>On your phone, <a href="https://github.com/mahir-hs/call-recorder/releases/latest/download/open-call-recorder.apk" data-goatcounter-click="call-recorder-download-steps" data-goatcounter-title="Call Recorder: Download link, install steps">download open-call-recorder.apk</a>. If your browser warns you about APK files, choose to keep it.</p></div>
-        <figure><div class="mock" aria-hidden="true"><div class="row"><img src="icon.svg" alt=""><div>open-call-recorder.apk<div class="bar"><i></i></div></div></div></div><figcaption>The file is only 1.6 MB</figcaption></figure></li>
+        <figure><div class="mock" aria-hidden="true"><div class="row"><img src="icon.svg" alt=""><div>open-call-recorder.apk<div class="bar"><i></i></div></div></div></div><figcaption>The file is only 2.4 MB</figcaption></figure></li>
       <li><div><h3><b>2</b>Let your browser install it</h3><p>Open the downloaded file. Android asks whether your browser may install apps. Tap Settings, turn on “Allow from this source”, go back and tap Install.</p></div>
         <figure><div class="mock" aria-hidden="true"><div class="row on"><div>Allow from this source<small>Your browser</small></div><span class="sw"></span></div></div><figcaption>You can turn this off again afterwards</figcaption></figure></li>
       <li><div><h3><b>3</b>Allow permissions</h3><p>Open the app and tap Allow. It needs the microphone and phone to record. Call log and contacts are there to show who called.</p></div>

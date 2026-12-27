@@ -38,24 +38,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.opencallrecorder.BuildConfig
+import dev.opencallrecorder.CallNames
 import dev.opencallrecorder.CallService
 import dev.opencallrecorder.R
 import dev.opencallrecorder.audio.AudioSources
 import dev.opencallrecorder.audio.Quality
 import dev.opencallrecorder.data.PhoneFolder
 import dev.opencallrecorder.data.Prefs
+import dev.opencallrecorder.sync.SyncPrefs
 
 @Composable
-fun SettingsScreen(usedBytes: Long, onBack: () -> Unit, onPeople: () -> Unit, onSetup: () -> Unit) {
+fun SettingsScreen(
+    usedBytes: Long,
+    onBack: () -> Unit,
+    onPeople: () -> Unit,
+    onSetup: () -> Unit,
+    onSync: () -> Unit,
+    onUpdate: () -> Unit,
+) {
     val context = LocalContext.current
     var auto by remember { mutableStateOf(Prefs.recordAutomatically) }
     var apps by remember { mutableStateOf(Prefs.recordApps) }
@@ -65,6 +74,12 @@ fun SettingsScreen(usedBytes: Long, onBack: () -> Unit, onPeople: () -> Unit, on
     var source by remember { mutableStateOf(Prefs.source) }
     var folderCopy by remember { mutableStateOf(Prefs.folderCopy) }
     val look by Prefs.look.collectAsStateWithLifecycle()
+    var names by remember { mutableStateOf(CallNames.isAllowed(context)) }
+    LifecycleResumeEffect(Unit) {
+        names = CallNames.isAllowed(context)
+        onPauseOrDispose {}
+    }
+    val sync by SyncPrefs.status.collectAsStateWithLifecycle()
     val chosen = remember { Prefs.chosen.size }
 
     Column(Modifier.fillMaxSize()) {
@@ -79,6 +94,11 @@ fun SettingsScreen(usedBytes: Long, onBack: () -> Unit, onPeople: () -> Unit, on
                     apps = it
                     Prefs.recordApps = it
                     CallService.settingsChanged(context)
+                }
+                AnimatedVisibility(apps) {
+                    LinkRow(stringResource(R.string.names), stringResource(if (names) R.string.names_on else R.string.names_off)) {
+                        runCatching { context.startActivity(CallNames.settings(context)) }
+                    }
                 }
             }
 
@@ -107,11 +127,11 @@ fun SettingsScreen(usedBytes: Long, onBack: () -> Unit, onPeople: () -> Unit, on
                     boost = it
                     Prefs.boost = it
                 }
-                ChoiceRow(R.string.quality, null, Quality.entries.toList(), quality, ::qualityName) {
+                ChoiceRow(R.string.quality, null, Quality.entries.toList(), quality, { stringResource(qualityName(it)) }) {
                     quality = it
                     Prefs.quality = it
                 }
-                ChoiceRow(R.string.source, R.string.source_text, listOf<Int?>(null) + AudioSources.candidates(), source, ::sourceName) {
+                ChoiceRow(R.string.source, R.string.source_text, listOf<Int?>(null) + AudioSources.candidates(), source, { stringResource(sourceName(it)) }) {
                     source = it
                     Prefs.source = it
                 }
@@ -130,16 +150,19 @@ fun SettingsScreen(usedBytes: Long, onBack: () -> Unit, onPeople: () -> Unit, on
                         Prefs.folderCopy = it
                     }
                 }
+                val cloud = sync.kind
+                LinkRow(
+                    stringResource(R.string.sync),
+                    if (cloud == null) stringResource(R.string.off) else stringResource(sync.problem?.text ?: cloud.title),
+                    onSync,
+                )
             }
 
             Header(R.string.app)
             Group {
-                ChoiceRow(R.string.look, null, Prefs.Look.entries.toList(), look, ::lookName, Prefs::setLook)
+                ChoiceRow(R.string.look, null, Prefs.Look.entries.toList(), look, { stringResource(lookName(it)) }, Prefs::setLook)
                 LinkRow(stringResource(R.string.setup), stringResource(R.string.setup_row), onSetup)
-                val browser = LocalUriHandler.current
-                LinkRow(stringResource(R.string.updates), stringResource(R.string.updates_text, BuildConfig.VERSION_NAME)) {
-                    runCatching { browser.openUri("https://github.com/mahir-hs/call-recorder/releases/latest") } // No browser: nothing to open.
-                }
+                LinkRow(stringResource(R.string.updates), stringResource(R.string.updates_text, BuildConfig.VERSION_NAME), onUpdate)
             }
             Text(
                 stringResource(R.string.about),
@@ -172,31 +195,31 @@ private fun sourceName(source: Int?): Int = when (source) {
 }
 
 @Composable
-private fun Header(text: Int) = Text(
+internal fun Header(text: Int) = Text(
     stringResource(text),
     Modifier.padding(start = 36.dp, end = 36.dp, top = 28.dp, bottom = 10.dp),
     style = MaterialTheme.typography.titleSmall,
 )
 
 @Composable
-private fun Group(content: @Composable ColumnScope.() -> Unit) = Surface(
+internal fun Group(content: @Composable ColumnScope.() -> Unit) = Surface(
     Modifier.fillMaxWidth().padding(horizontal = 16.dp),
     shape = RoundedCornerShape(24.dp),
     color = MaterialTheme.colorScheme.surfaceContainerLow,
 ) { Column(Modifier.padding(vertical = 6.dp), content = content) }
 
 @Composable
-private fun TwoLines(title: String, text: String, modifier: Modifier = Modifier) = Column(modifier) {
+internal fun TwoLines(title: String, text: String, modifier: Modifier = Modifier) = Column(modifier) {
     Text(title, style = MaterialTheme.typography.bodyLarge)
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
-private fun Toggle(title: Int, text: Int, checked: Boolean, onChange: (Boolean) -> Unit) =
+internal fun Toggle(title: Int, text: Int, checked: Boolean, onChange: (Boolean) -> Unit) =
     Toggle(stringResource(title), stringResource(text), checked, onChange)
 
 @Composable
-private fun Toggle(title: String, text: String, checked: Boolean, onChange: (Boolean) -> Unit) = Row(
+internal fun Toggle(title: String, text: String, checked: Boolean, onChange: (Boolean) -> Unit) = Row(
     Modifier.fillMaxWidth()
         .toggleable(checked, role = Role.Switch, onValueChange = onChange)
         .padding(horizontal = 20.dp, vertical = 14.dp),
@@ -207,7 +230,7 @@ private fun Toggle(title: String, text: String, checked: Boolean, onChange: (Boo
 }
 
 @Composable
-private fun LinkRow(title: String, text: String, onClick: () -> Unit) = Row(
+internal fun LinkRow(title: String, text: String, onClick: () -> Unit) = Row(
     Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
@@ -217,9 +240,9 @@ private fun LinkRow(title: String, text: String, onClick: () -> Unit) = Row(
 
 /** Shows the current choice, and the others in a dialog. */
 @Composable
-private fun <T> ChoiceRow(title: Int, help: Int?, options: List<T>, selected: T, name: (T) -> Int, onSelect: (T) -> Unit) {
+internal fun <T> ChoiceRow(title: Int, help: Int?, options: List<T>, selected: T, name: @Composable (T) -> String, onSelect: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    LinkRow(stringResource(title), stringResource(name(selected))) { open = true }
+    LinkRow(stringResource(title), name(selected)) { open = true }
     if (!open) return
     AlertDialog(
         onDismissRequest = { open = false },
@@ -240,7 +263,7 @@ private fun <T> ChoiceRow(title: Int, help: Int?, options: List<T>, selected: T,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(option == selected, onClick = null)
-                        Text(stringResource(name(option)), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                        Text(name(option), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
@@ -250,7 +273,7 @@ private fun <T> ChoiceRow(title: Int, help: Int?, options: List<T>, selected: T,
 }
 
 @Composable
-private fun Segments(options: List<Int>, selected: Int, onSelect: (Int) -> Unit) = Surface(
+internal fun Segments(options: List<Int>, selected: Int, onSelect: (Int) -> Unit) = Surface(
     Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
     shape = CircleShape,
     color = MaterialTheme.colorScheme.surfaceVariant,

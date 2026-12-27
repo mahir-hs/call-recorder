@@ -9,11 +9,15 @@ import android.os.Build
 import android.util.Log
 import dev.opencallrecorder.CallTracker
 import dev.opencallrecorder.audio.CallRecorder
+import dev.opencallrecorder.audio.Levels
 import dev.opencallrecorder.audio.M4a
+import dev.opencallrecorder.sync.Sync
 import java.io.File
 import java.util.concurrent.Executors
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
+import org.json.JSONObject
 
 data class Recording(
     val id: Long,
@@ -31,7 +35,25 @@ data class Recording(
     /** The user's answer to "can you hear both voices?", or null if not answered. */
     val bothVoices: Boolean?,
     val bars: List<Int>,
+    val note: String?,
+    val starred: Boolean,
+    val bookmarks: List<Bookmark>,
+    /** When it was copied to the cloud, or null. */
+    val syncedAt: Long?,
 )
+
+/** A moment in a call that the user marked. */
+data class Bookmark(val atMs: Int, val text: String) {
+    companion object {
+        fun toJson(all: List<Bookmark>): String =
+            JSONArray(all.sortedBy { it.atMs }.map { JSONObject().put("at", it.atMs).put("text", it.text) }).toString()
+
+        fun fromJson(text: String): List<Bookmark> {
+            val all = JSONArray(text)
+            return (0 until all.length()).map(all::getJSONObject).map { Bookmark(it.getInt("at"), it.getString("text")) }
+        }
+    }
+}
 
 /** Recordings and their details. Everything lives in the app's private storage. */
 object Store {
@@ -39,6 +61,8 @@ object Store {
 
     /** All database and file work happens here, in order. */
     private val worker = Executors.newSingleThreadExecutor()
+    /** Prepares the detailed waveform, so that it is ready when the recording is opened. */
+    private val measurer = Executors.newSingleThreadExecutor()
     private lateinit var app: Context
     private lateinit var db: SQLiteDatabase
 
@@ -92,6 +116,10 @@ object Store {
         })
         reload()
         onSaved(saved)
+        if (saved) {
+            Sync.recordingSaved(app)
+            measurer.execute { runCatching { Levels.load(File(folder, "$startedAt.m4a")) } }
+        }
     }
 
     fun answerBothVoices(recording: Recording, heardBoth: Boolean) = run {
@@ -100,8 +128,32 @@ object Store {
         reload()
     }
 
+    /** Gives a recording the user's own name. A blank one brings back the name of the caller. */
+    fun rename(recording: Recording, name: String) = change(recording) { put("label", name.trim().ifEmpty { null }) }
+
+    fun setNote(recording: Recording, note: String) = change(recording) { put("note", note.trim().ifEmpty { null }) }
+
+    fun setStarred(recording: Recording, starred: Boolean) = change(recording) { put("starred", starred) }
+
+    fun setBookmarks(recording: Recording, bookmarks: List<Bookmark>) =
+        change(recording) { put("bookmarks", Bookmark.toJson(bookmarks)) }
+
+    fun setSynced(recording: Recording) = change(recording) { put("synced_at", System.currentTimeMillis()) }
+
+    /** For a new cloud, which has none of the recordings yet. */
+    fun forgetSynced() = run {
+        db.execSQL("UPDATE recordings SET synced_at = NULL")
+        reload()
+    }
+
+    private fun change(recording: Recording, values: ContentValues.() -> Unit) = run {
+        db.update("recordings", ContentValues().apply(values), "started_at = ?", arrayOf(recording.id.toString()))
+        reload()
+    }
+
     fun delete(recording: Recording) = run {
         recording.file.delete()
+        Levels.fileFor(recording.file).delete()
         db.delete("recordings", "started_at = ?", arrayOf(recording.id.toString()))
         reload()
     }
@@ -172,7 +224,8 @@ object Store {
 
     private fun reload() {
         _recordings.value = db.rawQuery(
-            "SELECT started_at, duration_ms, number, name, incoming, source, heard, both_voices, bars, app " +
+            "SELECT started_at, duration_ms, number, COALESCE(label, name), incoming, source, heard, both_voices, bars, app, " +
+                "note, starred, bookmarks, synced_at " +
                 "FROM recordings WHERE duration_ms IS NOT NULL ORDER BY started_at DESC",
             null,
         ).use { cursor ->
@@ -190,6 +243,10 @@ object Store {
                     bothVoices = if (it.isNull(7)) null else it.getInt(7) == 1,
                     bars = it.getBlob(8)?.map { b -> b.toInt() and 0xFF }.orEmpty(),
                     app = it.getString(9),
+                    note = it.getString(10),
+                    starred = it.getInt(11) == 1,
+                    bookmarks = it.getString(12)?.let(Bookmark::fromJson).orEmpty(),
+                    syncedAt = if (it.isNull(13)) null else it.getLong(13),
                 )
             }
         }
@@ -207,7 +264,7 @@ object Store {
         }
     }
 
-    private class Helper(context: Context) : SQLiteOpenHelper(context, "recordings.db", null, 2) {
+    private class Helper(context: Context) : SQLiteOpenHelper(context, "recordings.db", null, 3) {
         override fun onCreate(db: SQLiteDatabase) = db.execSQL(
             """CREATE TABLE recordings (
                 started_at INTEGER PRIMARY KEY,
@@ -219,11 +276,21 @@ object Store {
                 heard INTEGER NOT NULL DEFAULT 1,
                 both_voices INTEGER,
                 bars BLOB,
-                app TEXT
+                app TEXT,
+                label TEXT,
+                note TEXT,
+                starred INTEGER NOT NULL DEFAULT 0,
+                bookmarks TEXT,
+                synced_at INTEGER
             )""",
         )
 
-        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) =
-            db.execSQL("ALTER TABLE recordings ADD COLUMN app TEXT")
+        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+            val added = buildList {
+                if (oldVersion < 2) add("app TEXT")
+                if (oldVersion < 3) addAll(listOf("label TEXT", "note TEXT", "starred INTEGER NOT NULL DEFAULT 0", "bookmarks TEXT", "synced_at INTEGER"))
+            }
+            added.forEach { db.execSQL("ALTER TABLE recordings ADD COLUMN $it") }
+        }
     }
 }

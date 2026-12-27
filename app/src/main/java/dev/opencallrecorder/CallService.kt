@@ -122,6 +122,7 @@ class CallService : AccessibilityService() {
                 ContextCompat.RECEIVER_NOT_EXPORTED,
             )
             registered = true
+            CallNames.onNote = ::onNote
             resumeAfterRestart()
             watchApps()
         }
@@ -146,6 +147,7 @@ class CallService : AccessibilityService() {
     override fun onDestroy() {
         handler.removeCallbacks(endCall)
         if (registered) appCalls.stop()
+        CallNames.onNote = null
         stopRecording()
         Notifications.cancelCall(this)
         if (registered) {
@@ -157,8 +159,13 @@ class CallService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        val note = CallApps.read(event ?: return, System.currentTimeMillis()) ?: return
-        lastNote = note
+        CallApps.read(event ?: return, System.currentTimeMillis())?.let(::onNote)
+    }
+
+    private fun onNote(note: CallNote) {
+        // Another notification of the same call may leave the name out.
+        val known = lastNote?.takeIf { it.app == note.app && note.seenAt - it.seenAt < 60_000 }
+        lastNote = if (note.name == null && known?.name != null) known else note
         if (tracker.call?.app != null && tracker.describeAppCall(note)) {
             Prefs.ongoingCall = tracker.call
             tracker.call?.let { call -> active?.let { Store.setAppCall(it.startedAt, call.app, call.name) } }
@@ -191,7 +198,7 @@ class CallService : AccessibilityService() {
         if (held != null) {
             tracker.resume(held)
         } else {
-            tracker.startAppCall(lastNote?.takeIf { System.currentTimeMillis() - it.seenAt < 60_000 })
+            tracker.startAppCall(CallNames.now() ?: lastNote?.takeIf { System.currentTimeMillis() - it.seenAt < 60_000 })
         }
         Prefs.ongoingCall = tracker.call
         onCallStarted()

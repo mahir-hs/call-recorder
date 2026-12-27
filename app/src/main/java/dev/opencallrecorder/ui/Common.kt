@@ -154,6 +154,11 @@ fun Recording.kind(): String = when {
     else -> stringResource(if (incoming) R.string.incoming else R.string.outgoing)
 }
 
+/** With tenths of a second. */
+fun formatPrecise(ms: Int): String = formatDuration(ms.toLong()) + "%c%d".format(
+    java.text.DecimalFormatSymbols.getInstance().decimalSeparator, ms / 100 % 10,
+)
+
 fun formatDuration(ms: Long): String {
     val seconds = ms / 1000
     val h = seconds / 3600

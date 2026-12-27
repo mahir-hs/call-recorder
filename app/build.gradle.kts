@@ -15,8 +15,8 @@ android {
         applicationId = "dev.opencallrecorder"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
     }
 
     // The release key lives outside the repo. CALL_RECORDER_SIGNING points to a properties file with
@@ -68,5 +68,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Google sign-in for Drive. It finds the app by its package name and signing key, so there is no key to keep here.
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
+
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }

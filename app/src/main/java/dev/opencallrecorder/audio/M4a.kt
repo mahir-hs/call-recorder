@@ -1,6 +1,7 @@
 package dev.opencallrecorder.audio
 
 import android.media.MediaCodec
+import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import java.io.File
@@ -33,6 +34,36 @@ object M4a {
             } finally {
                 muxer.release()
             }
+        }
+    }
+
+    /** Copies the part between two moments to a new file, without re-encoding. It is exact to one frame, under 0.1 s. */
+    fun cut(source: File, target: File, fromMs: Int, toMs: Int) {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(source.path)
+            extractor.selectTrack(0)
+            val muxer = MediaMuxer(target.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            try {
+                val track = muxer.addTrack(extractor.getTrackFormat(0))
+                muxer.start()
+                extractor.seekTo(fromMs * 1000L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+                val first = extractor.sampleTime
+                val buffer = ByteBuffer.allocate(64 * 1024)
+                val info = MediaCodec.BufferInfo()
+                while (extractor.sampleTime in 0..toMs * 1000L) {
+                    val size = extractor.readSampleData(buffer, 0)
+                    if (size < 0) break
+                    info.set(0, size, extractor.sampleTime - first, MediaCodec.BUFFER_FLAG_KEY_FRAME)
+                    muxer.writeSampleData(track, buffer, info)
+                    extractor.advance()
+                }
+                muxer.stop()
+            } finally {
+                muxer.release()
+            }
+        } finally {
+            extractor.release()
         }
     }
 }

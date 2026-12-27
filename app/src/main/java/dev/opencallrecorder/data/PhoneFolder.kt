@@ -18,8 +18,8 @@ object PhoneFolder {
     /** Android 12 added a folder meant for recordings. */
     val path = (if (Build.VERSION.SDK_INT >= 31) "Recordings" else "Music") + "/Open Call Recorder"
 
-    fun fileName(title: String, startedAt: Long): String {
-        val time = SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.US).format(Date(startedAt))
+    fun fileName(title: String, startedAt: Long, pattern: String = "yyyy-MM-dd HH-mm"): String {
+        val time = SimpleDateFormat(pattern, Locale.US).format(Date(startedAt))
         return "${title.replace(Regex("""[\\/:*?"<>|]"""), "_")} $time.m4a"
     }
 

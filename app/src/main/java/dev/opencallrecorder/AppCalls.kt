@@ -1,14 +1,23 @@
 package dev.opencallrecorder
 
 import android.app.Notification
+import android.app.Person
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
 import android.media.AudioRecordingConfiguration
 import android.os.Build
 import android.os.Handler
+import android.os.Parcelable
+import android.provider.Settings
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
 import android.view.accessibility.AccessibilityEvent
 import androidx.annotation.RequiresApi
+import androidx.core.app.NotificationManagerCompat
+import dev.opencallrecorder.data.Prefs
 
 /** What a calling app's notification said about a call. */
 data class CallNote(val app: String, val name: String?, val seenAt: Long)
@@ -43,15 +52,75 @@ object CallApps {
     )
 
     /** Reads who a call is with. Returns null for every notification that is not about a call. */
-    fun read(event: AccessibilityEvent, now: Long): CallNote? {
-        val app = names[event.packageName?.toString()] ?: return null
-        val notification = event.parcelableData as? Notification ?: return null
+    fun read(event: AccessibilityEvent, now: Long): CallNote? =
+        read(event.packageName?.toString(), event.parcelableData as? Notification ?: return null, now)
+
+    fun read(packageName: String?, notification: Notification, now: Long): CallNote? {
+        val app = names[packageName] ?: return null
         val extras = notification.extras
-        val isCall = notification.category == Notification.CATEGORY_CALL ||
-            extras.getString(Notification.EXTRA_TEMPLATE)?.endsWith("CallStyle") == true
-        if (!isCall) return null
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()
-        return CallNote(app, title?.takeIf { it.isNotEmpty() && !it.equals(app, ignoreCase = true) }, now)
+        val callStyle = extras.getString(Notification.EXTRA_TEMPLATE)?.endsWith("CallStyle") == true
+        // Some apps do not mark the notification of a call that is under way, but it stays and counts the time.
+        val counting = notification.flags and Notification.FLAG_ONGOING_EVENT != 0 && extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
+        if (notification.category != Notification.CATEGORY_CALL && !callStyle && !counting) return null
+        val person = if (Build.VERSION.SDK_INT >= 31) {
+            @Suppress("DEPRECATION") // The typed version crashes on Android 13.
+            (extras.getParcelable<Parcelable>(Notification.EXTRA_CALL_PERSON) as? Person)?.name
+        } else {
+            null
+        }
+        val candidates = listOf(person, extras.getCharSequence(Notification.EXTRA_TITLE), extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE))
+        return CallNote(app, candidates.firstNotNullOfOrNull { nameIn(it?.toString(), app) }, now)
+    }
+
+    /** Some titles only say that there is a call. A wrong name is worse than none. */
+    fun nameIn(title: String?, app: String): String? {
+        val text = title?.filterNot { Character.getType(it) == Character.FORMAT.toInt() }?.trim().orEmpty()
+        val generic = text.equals(app, ignoreCase = true) || about.containsMatchIn(text)
+        return text.takeIf { it.isNotEmpty() && !generic }
+    }
+
+    private val about = Regex("""\b(call|calls|calling|ringing|connecting|ongoing)\b""", RegexOption.IGNORE_CASE)
+}
+
+/**
+ * Optional, for names that [CallService] misses: Android tells accessibility services about new notifications only,
+ * and many apps name the caller in an update to an older one. With this the current notifications can be looked up.
+ */
+class CallNames : NotificationListenerService() {
+    override fun onListenerConnected() {
+        connected = this
+    }
+
+    override fun onListenerDisconnected() {
+        connected = null
+    }
+
+    override fun onNotificationPosted(posted: StatusBarNotification) {
+        if (Prefs.recordApps) CallApps.read(posted.packageName, posted.notification, System.currentTimeMillis())?.let { onNote?.invoke(it) }
+    }
+
+    companion object {
+        private var connected: CallNames? = null
+
+        /** Set by [CallService]. Called on the main thread. */
+        var onNote: ((CallNote) -> Unit)? = null
+
+        /** What the notifications say about a call now, preferring one that names somebody. */
+        fun now(): CallNote? = runCatching {
+            connected?.activeNotifications.orEmpty()
+                .sortedByDescending { it.postTime }
+                .mapNotNull { CallApps.read(it.packageName, it.notification, System.currentTimeMillis()) }
+                .let { notes -> notes.firstOrNull { it.name != null } ?: notes.firstOrNull() }
+        }.getOrNull()
+
+        fun isAllowed(context: Context) = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
+
+        fun settings(context: Context): Intent = if (Build.VERSION.SDK_INT >= 30) {
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(context, CallNames::class.java).flattenToString())
+        } else {
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        }
     }
 }
 

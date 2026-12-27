@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Lets a debug build sync to a test server on the computer that runs the emulator. -->
+    <application android:networkSecurityConfig="@xml/debug_network" />
+</manifest>

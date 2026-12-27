@@ -38,6 +38,16 @@ object Prefs {
         get() = prefs.getBoolean("folder_copy", false)
         set(value) = prefs.edit { putBoolean("folder_copy", value) }
 
+    /** Ask GitHub once a day whether there is a new version. */
+    var checkUpdates: Boolean
+        get() = prefs.getBoolean("check_updates", false)
+        set(value) = prefs.edit { putBoolean("check_updates", value) }
+
+    /** The version the user was last notified about. */
+    var updateTold: String?
+        get() = prefs.getString("update_told", null)
+        set(value) = prefs.edit { putString("update_told", value) }
+
     /** Also record internet calls, such as WhatsApp's. */
     var recordApps: Boolean
         get() = prefs.getBoolean("apps", true)

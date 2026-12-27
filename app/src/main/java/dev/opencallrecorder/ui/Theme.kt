@@ -29,6 +29,9 @@ object Brand {
     val Bottle = Color(0xFF0D4A3A)
     val Red = Color(0xFFFF6B52)
     val Mist = Color(0xFFB9D8CB)
+
+    /** Only for bookmarks. */
+    val Sky = Color(0xFFB5D9F5)
 }
 
 private val Light = lightColorScheme(
