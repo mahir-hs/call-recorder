@@ -1,5 +1,5 @@
 **New**
-- **Cloud sync** to your own Google Drive or WebDAV cloud (Nextcloud and others): after each call, every few hours, at a set time, or by hand.
+- **Cloud sync** to your own WebDAV cloud (Nextcloud and others): after each call, every few hours, at a set time, or by hand. **Google Drive** is in the app but does not connect yet, because its registration with Google is not finished.
 - **A precise wave:** zoom in, drag to the exact moment, and see times down to a tenth of a second.
 - **Trim** a recording and share just that part.
 - **Bookmarks, notes and stars,** and filters by person, app and date.

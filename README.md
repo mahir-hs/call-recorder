@@ -22,7 +22,7 @@
 | 💬 **Internet calls too** | Records WhatsApp, Messenger, Instagram, Telegram and other calling apps. You can turn this off |
 | 👤 **You choose who** | Record everyone, or only the people you pick |
 | 🔒 **Private** | Goes online only for cloud sync and update checks, and both are off until you turn them on |
-| ☁️ **Cloud sync** | Copies recordings to your own Google Drive or WebDAV cloud, when and how you choose |
+| ☁️ **Cloud sync** | Copies recordings to your own WebDAV cloud, such as Nextcloud, when and how you choose. Google Drive is coming |
 | 🎯 **Precise wave** | Zoom in to a tenth of a second, bookmark moments, trim and share just one part |
 | 🔎 **Easy to find** | Stars, notes, search, and filters by person, app and date |
 | 📁 **Yours to keep** | Can also save recordings to a folder on your phone, where other apps can open them |
@@ -93,7 +93,7 @@ In some places you must tell the other person that you are recording. Check the 
 
 Turn it on under **Settings > Cloud sync**. Recordings go straight from your phone to your own cloud, into a folder called Open Call Recorder. There is no server in between.
 
-- **Google Drive** needs Google Play services. The app can see only the files it put there.
+- **Google Drive** does not connect yet: the app’s registration with Google is not finished. It will need Google Play services. The app can see only the files it put there.
 - **WebDAV** works with Nextcloud, ownCloud, Synology and others. The address must use https, and the password is stored encrypted on the phone.
 
 Sync after each call, every few hours, at a set time on the days you pick, or only by hand. You also choose whether to wait for Wi-Fi or a charger, and which people, calls and lengths to copy. Notes and bookmarks stay on the phone, and deleting a recording never deletes its cloud copy.
