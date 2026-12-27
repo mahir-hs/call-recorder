@@ -30,7 +30,7 @@
 | 🔊 **Lifts quiet voices** | Makes the other person louder when they sound faint |
 | 🛟 **Crash-safe** | Keeps what was recorded if Android closes the app mid-call, then carries on |
 | 🆓 **Really free** | No ads, account, subscription or tracking |
-| 📱 **One small app** | 2.4 MB. No root, computer or helper app |
+| 📱 **One small app** | 2.2 MB. No root, computer or helper app |
 
 > [!NOTE]
 > This is an early version, tested on an Android 16 emulator and not yet on real phones. [Tell us how it works on yours](#help-by-testing-your-phone).
