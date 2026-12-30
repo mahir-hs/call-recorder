@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
+import dev.opencallrecorder.data.Recording
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -63,10 +64,13 @@ class Bloom(bars: List<Int>) {
     }
 }
 
+@Composable
+fun VoiceMark(recording: Recording, size: Dp, modifier: Modifier = Modifier) =
+    VoiceMark(if (recording.voice) null else recording.caller ?: recording.name, recording.bars, recording.symbol, size, modifier, recording.tone)
+
 /** A call or a person: their colour, their initials, and the shape of their voice. */
 @Composable
-fun VoiceMark(name: String?, bars: List<Int>, @DrawableRes symbol: Int, size: Dp, modifier: Modifier = Modifier) {
-    val tone = toneOf(name)
+fun VoiceMark(name: String?, bars: List<Int>, @DrawableRes symbol: Int, size: Dp, modifier: Modifier = Modifier, tone: Tone = toneOf(name)) {
     val bloom = remember(bars) { Bloom(bars) }
     val path = remember { Path() }
     val initials = name?.let(::initials).orEmpty()

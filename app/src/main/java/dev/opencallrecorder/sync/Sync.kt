@@ -14,10 +14,8 @@ import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Tasks
 import dev.opencallrecorder.Notifications
-import dev.opencallrecorder.data.PhoneFolder
-import dev.opencallrecorder.data.Recording
 import dev.opencallrecorder.data.Store
-import dev.opencallrecorder.data.person
+import dev.opencallrecorder.data.fileName
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -117,7 +115,7 @@ object Sync {
             while (true) {
                 val next = SyncPrefs.plan.value.waiting(Store.recordings.filterNotNull().first()).firstOrNull() ?: break
                 kotlin.coroutines.coroutineContext.ensureActive()
-                if (next.file.exists()) cloud.upload(next.file, cloudName(next), next.id)
+                if (next.file.exists()) cloud.upload(next.file, next.fileName, next.id)
                 Store.setSynced(next)
                 Store.recordings.first { all -> all.orEmpty().none { it.id == next.id && it.syncedAt == null } }
             }
@@ -139,10 +137,6 @@ object Sync {
         val status = SyncPrefs.status.value
         if (status.kind != null) SyncPrefs.setStatus(status.copy(lastRun = System.currentTimeMillis(), problem = problem, failures = failures))
     }
-
-    /** With seconds, so that two calls never share a name. */
-    private fun cloudName(recording: Recording) =
-        PhoneFolder.fileName(recording.person ?: recording.app?.ifEmpty { null } ?: "Call", recording.startedAt, "yyyy-MM-dd HH-mm-ss")
 
     private fun job(context: Context, id: Int) = JobInfo.Builder(id, ComponentName(context, SyncJob::class.java))
 

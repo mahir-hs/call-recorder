@@ -20,11 +20,14 @@
 |---|---|
 | 📞 **Automatic** | Saves incoming and outgoing SIM calls with the contact’s name |
 | 💬 **Internet calls too** | Records WhatsApp, Messenger, Instagram, Telegram and other calling apps. You can turn this off |
+| 🎙️ **Voice recorder** | Record meetings and ideas too, from the app, a home screen widget or the quick settings. Pauses for calls |
 | 👤 **You choose who** | Record everyone, or only the people you pick |
 | 🔒 **Private** | Goes online only for cloud sync and update checks, and both are off until you turn them on |
 | ☁️ **Cloud sync** | Copies recordings to your own WebDAV cloud, such as Nextcloud, when and how you choose. Google Drive is coming |
 | 🎯 **Precise wave** | Zoom in to a tenth of a second, bookmark moments, trim and share just one part |
-| 🔎 **Easy to find** | Stars, notes, search, and filters by person, app and date |
+| ⏩ **Skip gaps** | Jumps over long silence while you listen |
+| 🔎 **Easy to find** | Stars, notes, search, filters, and a page for each person with all their calls and notes |
+| 🧳 **Backup file** | Save everything in one file, for example to Google Drive, and restore it on another phone. Each recording shows whether it is backed up |
 | 📁 **Yours to keep** | Can also save recordings to a folder on your phone, where other apps can open them |
 | 🌗 **Light and dark** | Follows your phone, or the theme you pick |
 | 🔊 **Lifts quiet voices** | Makes the other person louder when they sound faint |
@@ -85,7 +88,7 @@ If you cannot hear the other person in a recording, choose another **Microphone 
 
 Internet calls are recorded through the microphone too, so the same table applies. Some phones may give silence while another app is in a call. Calls in apps that are not on the list are recorded without a name.
 
-Recordings are in the app's private storage, so **uninstalling the app deletes them**. To keep them, turn on **Also save to a phone folder** in the settings (Android 10 and newer), which copies new recordings to `Recordings/Open Call Recorder`, or `Music/Open Call Recorder` before Android 12. For older recordings, use **Save a copy**.
+Recordings are in the app's private storage, so **uninstalling the app deletes them**. To keep them, turn on **Also save to a phone folder** in the settings (Android 10 and newer), which copies new recordings to `Recordings/Open Call Recorder`, or `Music/Open Call Recorder` before Android 12. For older recordings, use **Save a copy**, or **Backup and restore** for all of them at once.
 
 In some places you must tell the other person that you are recording. Check the rules where you live.
 
@@ -99,6 +102,10 @@ Turn it on under **Settings > Cloud sync**. Recordings go straight from your pho
 Sync after each call, every few hours, at a set time on the days you pick, or only by hand. You also choose whether to wait for Wi-Fi or a charger, and which people, calls and lengths to copy. Notes and bookmarks stay on the phone, and deleting a recording never deletes its cloud copy.
 
 A fork needs its own registration for Google Drive: enable the Drive API in a Google Cloud project, and add an Android OAuth client with the app’s package name and the SHA-1 of its signing key.
+
+## Backup file
+
+**Settings > Backup and restore** puts all recordings, names, notes, stars and bookmarks into one zip file, wherever you choose. Restoring adds what is missing and changes nothing that is already there. The file has no password, so keep it somewhere only you can open.
 
 ## Help by testing your phone
 
@@ -137,6 +144,10 @@ Set `versionCode` and `versionName` in `app/build.gradle.kts`, update `.github/r
 | `audio/CallRecorder.kt` | Reads the microphone, changes mode if Android mutes it, encodes AAC |
 | `audio/VoiceBoost.kt` | Raises quiet voices |
 | `audio/Adts.kt`, `audio/M4a.kt` | Record to a crash-safe format, then convert to .m4a |
+| `VoiceService.kt` | Records by hand, and makes way for calls |
+| `RecordWidget.kt`, `RecordTile.kt` | The buttons on the home screen and in the quick settings |
+| `audio/Silence.kt` | Finds the gaps to skip |
+| `data/Backup.kt` | Writes and reads backup files |
 | `data/Store.kt` | Recordings database; recovers calls cut off by a crash |
 | `data/PhoneFolder.kt` | Copies recordings to a folder other apps can open |
 | `audio/Levels.kt` | Measures a recording for the zoomable wave |

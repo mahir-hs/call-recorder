@@ -1,6 +1,11 @@
 package dev.opencallrecorder.ui
 
+import android.app.StatusBarManager
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.graphics.drawable.Icon
 import android.media.MediaRecorder.AudioSource
+import android.os.Build
 import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -29,7 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
+import androidx.compose.material3.Icon as Symbol
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -57,6 +62,8 @@ import dev.opencallrecorder.BuildConfig
 import dev.opencallrecorder.CallNames
 import dev.opencallrecorder.CallService
 import dev.opencallrecorder.R
+import dev.opencallrecorder.RecordTile
+import dev.opencallrecorder.RecordWidget
 import dev.opencallrecorder.audio.AudioSources
 import dev.opencallrecorder.audio.Quality
 import dev.opencallrecorder.data.PhoneFolder
@@ -70,6 +77,7 @@ fun SettingsScreen(
     onSetup: () -> Unit,
     onSync: () -> Unit,
     onUpdate: () -> Unit,
+    onBackup: () -> Unit,
 ) {
     val context = LocalContext.current
     var auto by remember { mutableStateOf(Prefs.recordAutomatically) }
@@ -162,6 +170,23 @@ fun SettingsScreen(
                     if (cloud == null) stringResource(R.string.off) else stringResource(sync.problem?.text ?: cloud.title),
                     onSync,
                 )
+                LinkRow(stringResource(R.string.backup), stringResource(R.string.backup_row), onBackup)
+            }
+
+            val widgets = remember { AppWidgetManager.getInstance(context) }
+            val canPin = remember { widgets.isRequestPinAppWidgetSupported }
+            if (Build.VERSION.SDK_INT >= 33 || canPin) {
+                Header(R.string.quick)
+                Group {
+                    if (Build.VERSION.SDK_INT >= 33) LinkRow(stringResource(R.string.add_tile), stringResource(R.string.add_tile_text)) {
+                        context.getSystemService(StatusBarManager::class.java).requestAddTileService(
+                            ComponentName(context, RecordTile::class.java), context.getString(R.string.record), Icon.createWithResource(context, R.drawable.ic_mic), context.mainExecutor,
+                        ) {}
+                    }
+                    if (canPin) LinkRow(stringResource(R.string.add_widget), stringResource(R.string.widget_text)) {
+                        widgets.requestPinAppWidget(ComponentName(context, RecordWidget::class.java), null, null)
+                    }
+                }
             }
 
             Header(R.string.app)
@@ -241,7 +266,7 @@ internal fun LinkRow(title: String, text: String, onClick: () -> Unit) = Row(
     verticalAlignment = Alignment.CenterVertically,
 ) {
     TwoLines(title, text, Modifier.weight(1f))
-    Icon(painterResource(R.drawable.ic_chevron), null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Symbol(painterResource(R.drawable.ic_chevron), null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** Shows the current choice, and the others in a dialog. */

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.SystemClock
 import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -13,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
@@ -99,6 +101,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,10 +115,13 @@ import dev.opencallrecorder.CallNames
 import dev.opencallrecorder.R
 import dev.opencallrecorder.audio.Levels
 import dev.opencallrecorder.audio.M4a
+import dev.opencallrecorder.audio.Silence
 import dev.opencallrecorder.data.Bookmark
 import dev.opencallrecorder.data.PhoneFolder
+import dev.opencallrecorder.data.Prefs
 import dev.opencallrecorder.data.Recording
 import dev.opencallrecorder.data.Store
+import dev.opencallrecorder.data.person
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -125,10 +132,10 @@ private val speeds = listOf(1f, 1.5f, 2f, 0.5f)
 
 /** Always dark and in the person's colour: the voice is the one thing to look at. */
 @Composable
-fun PlayerScreen(recording: Recording, onBack: () -> Unit) {
+fun PlayerScreen(recording: Recording, startAt: Int, onPerson: (String) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val title = recording.title()
-    val tone = toneOf(recording.name)
+    val tone = recording.tone
     val sound = remember(recording.id) {
         val player = MediaPlayer()
         runCatching {
@@ -141,7 +148,10 @@ fun PlayerScreen(recording: Recording, onBack: () -> Unit) {
     val levels by produceState(WaveLevels(ByteArray(0), recording.bars, length), recording.id) {
         withContext(Dispatchers.IO) {
             runCatching {
-                value = WaveLevels(Levels.load(recording.file) { value = WaveLevels(it, recording.bars, length) }, recording.bars, length)
+                val measured = Levels.load(recording.file) { value = WaveLevels(it, recording.bars, length) }
+                value = WaveLevels(measured, recording.bars, length)
+                val gaps = Silence.find(measured)
+                withContext(Dispatchers.Main) { sound?.gaps = gaps }
             }
         }
     }
@@ -151,18 +161,28 @@ fun PlayerScreen(recording: Recording, onBack: () -> Unit) {
         Glow(tone, recording.bars) { if (sound == null || !sound.playing) null else levels.near(sound.position) }
         Column(Modifier.fillMaxSize()) {
             PlayerBar(recording, title, onBack)
+            val person = recording.person
+            val seePerson = person?.let { stringResource(R.string.see_person, it) }
             Row(
-                Modifier.padding(start = Edge, end = Edge, top = 18.dp),
+                Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp).clip(RoundedCornerShape(28.dp))
+                    .clickable(person != null, seePerson) { person?.let(onPerson) }.padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                VoiceMark(recording.name, recording.bars, recording.symbol, 76.dp, Modifier.flies("face" + recording.id))
+                VoiceMark(recording, 76.dp, Modifier.flies("face" + recording.id))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(title, style = MaterialTheme.typography.headlineMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val time = DateUtils.formatDateTime(context, recording.startedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH)
                     val soft = lerp(tone.glow, Color.White, 0.45f)
-                    Text(stringResource(R.string.call_details, recording.kind(), time), style = MaterialTheme.typography.bodyMedium, color = soft)
+                    Text(if (recording.voice && recording.name == null) time else stringResource(R.string.call_details, recording.kind(), time), style = MaterialTheme.typography.bodyMedium, color = soft)
                     if (recording.name != null && recording.number != null) Text(recording.number, style = MaterialTheme.typography.bodyMedium, color = soft)
+                    kept(recording).let {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(painterResource(it.icon), null, Modifier.size(16.dp), tint = if (it.safe) tone.glow else soft)
+                            Text(it.text, style = MaterialTheme.typography.labelMedium, color = if (it.safe) tone.glow else soft)
+                        }
+                    }
                 }
+                if (person != null) Icon(painterResource(R.drawable.ic_chevron), null, Modifier.size(22.dp), tint = Color.White.copy(alpha = 0.6f))
             }
             if (recording.app != null && recording.name == null && !CallNames.isAllowed(context)) {
                 TextButton(
@@ -173,6 +193,7 @@ fun PlayerScreen(recording: Recording, onBack: () -> Unit) {
             if (sound == null) {
                 Text(stringResource(R.string.cannot_play), Modifier.padding(Edge), style = MaterialTheme.typography.bodyLarge, color = Color.White)
             } else {
+                LaunchedEffect(sound) { if (startAt > 0) sound.go(startAt) }
                 Playback(recording, title, tone, sound, levels)
             }
         }
@@ -181,7 +202,7 @@ fun PlayerScreen(recording: Recording, onBack: () -> Unit) {
 
 /** The shape of this call, very large behind it. It swells with the voices. [level] is 0 to 1, or null while nothing plays. */
 @Composable
-private fun Glow(tone: Tone, bars: List<Int>, level: () -> Float?) {
+internal fun Glow(tone: Tone, bars: List<Int>, level: () -> Float?) {
     val now by remember { derivedStateOf { level() ?: 0.2f } }
     val swell by animateFloatAsState(now, spring(dampingRatio = 0.7f, stiffness = 110f), label = "swell")
     var turn by remember { mutableFloatStateOf(0f) }
@@ -209,15 +230,19 @@ private fun Glow(tone: Tone, bars: List<Int>, level: () -> Float?) {
     }
 }
 
-/** White clock and battery icons while the player is open. */
+private var darkScreens = 0
+
+/** White clock and battery icons while a dark screen is open. */
 @Composable
-private fun LightStatusIcons() {
+internal fun LightStatusIcons() {
     val window = LocalActivity.current?.window ?: return
     val dark = LocalDark.current
     DisposableEffect(window) {
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         bars.isAppearanceLightStatusBars = false
-        onDispose { bars.isAppearanceLightStatusBars = !dark }
+        darkScreens++
+        // The next dark screen arrives before this one is gone.
+        onDispose { if (--darkScreens == 0) bars.isAppearanceLightStatusBars = !dark }
     }
 }
 
@@ -295,7 +320,7 @@ private fun PlayerBar(recording: Recording, title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun PlainButton(icon: Int, label: Int, size: Int = 24, room: Int = 48, onClick: () -> Unit) = IconButton(onClick, Modifier.size(room.dp)) {
+internal fun PlainButton(icon: Int, label: Int, size: Int = 24, room: Int = 48, onClick: () -> Unit) = IconButton(onClick, Modifier.size(room.dp)) {
     Icon(painterResource(icon), stringResource(label), Modifier.size(size.dp), tint = Color.White)
 }
 
@@ -308,6 +333,15 @@ private class Sound(private val player: MediaPlayer, val length: Int) {
     var speed by mutableFloatStateOf(1f)
         private set
     var stopAt by mutableStateOf<Int?>(null)
+
+    /** Stretches of silence. Null until the recording is measured. */
+    var gaps by mutableStateOf<List<IntRange>?>(null)
+    var skipping by mutableStateOf(Prefs.skipSilence)
+        private set
+
+    /** After a jump the player reports the old place for a moment. */
+    private var landing = -1
+    private var jumpedAt = 0L
 
     init {
         player.setOnCompletionListener {
@@ -328,7 +362,13 @@ private class Sound(private val player: MediaPlayer, val length: Int) {
         stopAt = null
     }
 
+    fun skip(on: Boolean) {
+        skipping = on
+        Prefs.skipSilence = on
+    }
+
     fun go(to: Int) {
+        landing = -1
         position = to.coerceIn(0, length)
         player.seekTo(position.toLong(), MediaPlayer.SEEK_CLOSEST)
     }
@@ -340,7 +380,17 @@ private class Sound(private val player: MediaPlayer, val length: Int) {
     }
 
     fun follow() {
-        position = player.currentPosition
+        val now = player.currentPosition
+        if (landing >= 0 && now < landing - 100 && SystemClock.elapsedRealtime() - jumpedAt < 700) return
+        landing = -1
+        position = now
+        // A part is played as it will be shared.
+        val gap = if (skipping && stopAt == null) gaps?.firstOrNull { now in it.first until it.last - 150 } else null
+        if (gap != null) {
+            go(gap.last.coerceAtMost(length - 50))
+            landing = position
+            jumpedAt = SystemClock.elapsedRealtime()
+        }
         stopAt?.let { if (position >= it) pause() }
     }
 
@@ -391,6 +441,13 @@ private fun ColumnScope.Playback(recording: Recording, title: String, tone: Tone
                 PlainButton(R.drawable.ic_add, R.string.zoom_in, 20) { span = zoomed(span, 2f, sound.length) }
             }
             Overview(recording, sound, tone)
+            AnimatedVisibility(sound.skipping && sound.gaps != null) {
+                val saved = sound.gaps.orEmpty().sumOf { it.last - it.first }.toLong()
+                Text(
+                    if (saved == 0L) stringResource(R.string.no_gaps) else stringResource(R.string.skips, formatDuration(saved)),
+                    Modifier.fillMaxWidth().padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, color = tone.glow, textAlign = TextAlign.Center,
+                )
+            }
             // While trimming, its own panel has what is needed, and needs the room.
             AnimatedVisibility(part == null) { Controls(sound, tone) }
             recording.note?.let {
@@ -447,6 +504,10 @@ private fun ColumnScope.Playback(recording: Recording, title: String, tone: Tone
                         val start = sound.position.coerceAtMost((sound.length - 1000).coerceAtLeast(0))
                         part = start..(start + 15_000).coerceAtMost(sound.length)
                     }) { AppIcon(R.drawable.ic_cut, null) }
+                    Tool(R.string.skip_silence, {
+                        touch.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        sound.skip(!sound.skipping)
+                    }, on = sound.skipping) { AppIcon(R.drawable.ic_skip, null) }
                     Tool(R.string.speed_short, {
                         touch.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         sound.changeSpeed()
@@ -483,14 +544,16 @@ private fun Panel(modifier: Modifier, content: @Composable ColumnScope.() -> Uni
 
 /** An icon over its name, so that nobody has to guess. */
 @Composable
-private fun RowScope.Tool(label: Int, onClick: () -> Unit, icon: @Composable () -> Unit) {
+internal fun RowScope.Tool(label: Int, onClick: () -> Unit, on: Boolean? = null, icon: @Composable () -> Unit) {
     val touch = remember { MutableInteractionSource() }
+    val back by animateColorAsState(if (on == true) Color.White.copy(alpha = 0.2f) else Color.Transparent, label = "tool")
     Column(
-        Modifier.weight(1f).gives(touch, 0.88f).clip(RoundedCornerShape(26.dp)).clickable(touch, LocalIndication.current, role = Role.Button, onClick = onClick).padding(vertical = 10.dp),
+        Modifier.weight(1f).gives(touch, 0.88f).clip(RoundedCornerShape(26.dp)).background(back)
+            .clickable(touch, LocalIndication.current, role = Role.Button, onClick = onClick).semantics { if (on != null) toggleableState = ToggleableState(on) }.padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Box(Modifier.height(26.dp), contentAlignment = Alignment.Center) { icon() }
-        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

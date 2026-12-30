@@ -24,6 +24,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.opencallrecorder.R
 import dev.opencallrecorder.data.Prefs
+import dev.opencallrecorder.data.Recording
 
 object Brand {
     /** The recorder is on and well. */
@@ -31,6 +32,9 @@ object Brand {
 
     /** A call is being recorded. */
     val Red = Color(0xFFFF5A3D)
+
+    /** The Record button. Dark enough for white on it. */
+    val Record = Color(0xFFE5442A)
 }
 
 /** Everyone has a colour of their own, from the list to the player. */
@@ -49,6 +53,11 @@ private val tones = listOf(
 )
 
 private val nobody = Tone(Color(0xFF19222B), Color(0xFF55636F), Color(0xFFBCCBD8))
+
+/** For what the user records by hand, which belongs to nobody. */
+val VoiceTone = Tone(Color(0xFF2A0F0A), Color(0xFFC93A20), Color(0xFFFFA48F))
+
+val Recording.tone get() = if (voice) VoiceTone else toneOf(caller ?: name)
 
 fun toneOf(name: String?): Tone = if (name == null) nobody else tones[(name.hashCode() * 0x9E3779B1.toInt() ushr 16).mod(tones.size)]
 

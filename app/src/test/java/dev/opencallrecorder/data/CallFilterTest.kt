@@ -16,10 +16,17 @@ fun call(
 class CallFilterTest {
     private fun CallFilter.has(recording: Recording) = fits(recording, ZoneOffset.UTC)
 
-    @Test fun findsByPersonAppAndStar() {
-        assertTrue(CallFilter(person = "Rina").has(call()))
-        assertFalse(CallFilter(person = "Rina").has(call(name = "Arif")))
-        assertTrue(CallFilter(person = "0171").has(call(name = null, number = "0171")))
+    @Test fun knowsWhoItWasWith() {
+        assertEquals("Rina", call().person)
+        assertEquals("0171", call(name = null, number = "0171").person)
+        assertEquals("Rina", call().copy(name = "About the rent").person)
+        assertEquals(null, call(name = "Lecture").copy(voice = true).person)
+    }
+
+    @Test fun findsByAppAndStar() {
+        val voice = call(name = "Lecture").copy(voice = true)
+        assertTrue(CallFilter(app = CallFilter.VOICE).has(voice))
+        assertFalse(CallFilter(app = CallFilter.SIM).has(voice))
         assertTrue(CallFilter(app = CallFilter.SIM).has(call()))
         assertFalse(CallFilter(app = CallFilter.SIM).has(call(app = "")))
         assertTrue(CallFilter(app = "").has(call(app = "")))

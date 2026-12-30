@@ -6,14 +6,13 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -37,13 +36,13 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -66,21 +65,23 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -93,10 +94,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.opencallrecorder.CallService
 import dev.opencallrecorder.R
+import dev.opencallrecorder.VoiceService
 import dev.opencallrecorder.audio.CallRecorder
 import dev.opencallrecorder.data.CallFilter
 import dev.opencallrecorder.data.Recording
+import dev.opencallrecorder.data.madeWith
 import dev.opencallrecorder.data.person
+import dev.opencallrecorder.sync.SyncPrefs
 import dev.opencallrecorder.update.UpdateState
 import dev.opencallrecorder.update.Updates
 import java.time.Instant
@@ -118,6 +122,9 @@ fun HomeScreen(
     onPeople: () -> Unit,
     onSync: () -> Unit,
     onUpdate: () -> Unit,
+    onBackup: () -> Unit,
+    onPerson: (String) -> Unit,
+    onRecord: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf<String?>(null) }
     var filter by rememberSaveable(stateSaver = filterSaver) { mutableStateOf(CallFilter()) }
@@ -138,9 +145,9 @@ fun HomeScreen(
             label = "tab",
         ) { settings ->
             if (settings) {
-                SettingsScreen(recordings.orEmpty().sumOf { it.file.length() }, onPeople, onSetup, onSync, onUpdate)
+                SettingsScreen(recordings.orEmpty().sumOf { it.file.length() }, onPeople, onSetup, onSync, onUpdate, onBackup)
             } else {
-                Calls(recordings, tab == Tab.STARRED, filter, { filter = it }, query.orEmpty(), list, onOpen, onSetup, onUpdate)
+                Calls(recordings, tab == Tab.STARRED, filter, { filter = it }, query, { query = "" }, list, onOpen, onSetup, onUpdate, onPerson, onRecord)
             }
         }
         // The list fades out beneath the clock and the bar instead of being cut off.
@@ -154,7 +161,7 @@ fun HomeScreen(
                 if (it == tab) scope.launch { list.animateScrollToItem(0) }
                 onTab(it)
             },
-            query, { query = it }, canSearch = tab != Tab.SETTINGS && !recordings.isNullOrEmpty(),
+            query, { query = it }, onRecord,
             Modifier.align(Alignment.BottomCenter),
         )
     }
@@ -166,12 +173,17 @@ private fun Calls(
     starred: Boolean,
     filter: CallFilter,
     onFilter: (CallFilter) -> Unit,
-    query: String,
+    search: String?,
+    onSearch: () -> Unit,
     list: LazyListState,
     onOpen: (Recording) -> Unit,
     onSetup: () -> Unit,
     onUpdate: () -> Unit,
+    onPerson: (String) -> Unit,
+    onRecord: () -> Unit,
 ) {
+    val query = search.orEmpty()
+    val voice by VoiceService.state.collectAsStateWithLifecycle()
     val update by Updates.state.collectAsStateWithLifecycle()
     val ready = rememberSetupState().ready
     val recordingSince by CallService.recordingSince.collectAsStateWithLifecycle()
@@ -180,8 +192,7 @@ private fun Calls(
         val now = filter.copy(query = query, starred = starred)
         all.filter { now.fits(it) }
     }
-    val zone = ZoneId.systemDefault()
-    val days = remember(shown) { shown.groupBy { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate() } }
+    val days = remember(shown) { byDay(shown) }
     // Those spoken to last come first.
     val people = remember(all) { all.filter { it.person != null }.sortedByDescending { it.startedAt }.distinctBy { it.person } }
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -189,14 +200,27 @@ private fun Calls(
     LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = bottom + UnderBar)) {
         item(key = "title") {
             Column(Modifier.statusBarsPadding().padding(start = Edge, end = Edge, top = 28.dp, bottom = 14.dp)) {
-                AnimatedContent(starred, transitionSpec = { fadeIn(Springs.calm()) togetherWith fadeOut(Springs.quick()) }, label = "title") {
-                    Text(stringResource(if (it) R.string.starred else R.string.calls), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AnimatedContent(starred, Modifier.weight(1f), transitionSpec = { fadeIn(Springs.calm()) togetherWith fadeOut(Springs.quick()) }, label = "title") {
+                        Text(stringResource(if (it) R.string.starred else R.string.recordings), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall, maxLines = 1)
+                    }
+                    if (all.isNotEmpty() && search == null) {
+                        Surface(onSearch, Modifier.size(48.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                            Box(contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_search, stringResource(R.string.search)) }
+                        }
+                    }
                 }
                 if (ready && recordingSince == null) Ready()
             }
         }
         if (!ready) item(key = "setup") { Banner(stringResource(R.string.setup_needed), R.string.finish_setup, onSetup) }
-        recordingSince?.let { since -> item(key = "live") { LivePanel(since, Modifier.animateItem()) } }
+        recordingSince?.let { since -> item(key = "live") { LivePanel(stringResource(R.string.recording_now), Modifier.animateItem()) { System.currentTimeMillis() - since } } }
+        voice?.let {
+            item(key = "voice") {
+                val text = stringResource(if (it.forCall) R.string.voice_waits else if (it.paused) R.string.voice_paused else R.string.voice_recording)
+                LivePanel(text, Modifier.animateItem(), onRecord) { VoiceService.elapsedMs }
+            }
+        }
         (update as? UpdateState.Available)?.let {
             item(key = "update") { Banner(stringResource(R.string.update_available, it.release.version), R.string.update_view, onUpdate) }
         }
@@ -204,7 +228,7 @@ private fun Calls(
             item(key = "empty") { Empty(R.string.empty_title, R.string.empty_text, Modifier.fillParentMaxHeight(0.6f)) }
             return@LazyColumn
         }
-        if (people.size > 1) item(key = "people") { Faces(people, filter.person) { onFilter(filter.copy(person = it)) } }
+        if (people.size > 1) item(key = "people") { Faces(people, onPerson) }
         item(key = "filters") { Filters(all, filter, onFilter) }
         if (shown.isEmpty()) {
             val none = starred && filter.isEmpty && query.isEmpty()
@@ -212,19 +236,27 @@ private fun Calls(
                 Empty(if (none) R.string.no_stars else R.string.no_matches, if (none) R.string.no_stars_text else R.string.no_matches_text, Modifier.fillParentMaxHeight(0.45f))
             }
         }
-        days.forEach { (day, calls) ->
-            item(key = day.toString()) {
-                Text(
-                    dayTitle(day),
-                    Modifier.animateItem().padding(start = Edge, end = Edge, top = 22.dp, bottom = 10.dp),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            itemsIndexed(calls, key = { _, it -> it.id }) { i, it ->
-                CallCard(it, first = i == 0, last = i == calls.lastIndex, Modifier.animateItem()) { onOpen(it) }
-            }
-        }
+        byDay(days, all.any { it.syncedAt != null || it.backedUpAt != null }, onOpen)
+    }
+}
+
+fun byDay(recordings: List<Recording>): Map<LocalDate, List<Recording>> {
+    val zone = ZoneId.systemDefault()
+    return recordings.groupBy { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate() }
+}
+
+/** [copies] is whether to show what has a copy elsewhere. Without any copies it would only be the same sign on every card. */
+fun LazyListScope.byDay(days: Map<LocalDate, List<Recording>>, copies: Boolean, onOpen: (Recording) -> Unit) = days.forEach { (day, calls) ->
+    item(key = day.toString()) {
+        Text(
+            dayTitle(day),
+            Modifier.animateItem().padding(start = Edge, end = Edge, top = 22.dp, bottom = 10.dp),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    itemsIndexed(calls, key = { _, it -> it.id }) { i, it ->
+        CallCard(it, first = i == 0, last = i == calls.lastIndex, copies, Modifier.animateItem()) { onOpen(it) }
     }
 }
 
@@ -246,41 +278,37 @@ private fun Ready() {
     }
 }
 
-/** Tap a face to see only that person's calls, and again to see everyone's. */
+/** Tap a face to see everything with that person. */
 @Composable
-private fun Faces(people: List<Recording>, chosen: String?, onChoose: (String?) -> Unit) = LazyRow(
+private fun Faces(people: List<Recording>, onChoose: (String) -> Unit) = LazyRow(
     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(2.dp),
 ) {
     items(people, key = { it.person!! }) { latest ->
         val person = latest.person!!
-        val on = person == chosen
         val touch = remember { MutableInteractionSource() }
-        val size by animateDpAsState(if (on) 72.dp else 62.dp, Springs.bouncy(), label = "face")
-        val seen by animateFloatAsState(if (chosen == null || on) 1f else 0.4f, label = "seen")
         Column(
-            Modifier.width(78.dp).gives(touch, 0.9f).graphicsLayer { alpha = seen }
-                .selectable(on, touch, null, role = Role.Checkbox) { onChoose(if (on) null else person) },
+            Modifier.width(78.dp).gives(touch, 0.9f).clickable(touch, null, role = Role.Button) { onChoose(person) },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) { VoiceMark(latest.name, latest.bars, latest.symbol, size) }
+            VoiceMark(latest, 64.dp, Modifier.flies("person$person"))
             // The end of a number tells more than its country code.
-            Text(latest.name?.substringBefore(' ') ?: ("…" + person.takeLast(4)), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text((latest.caller ?: latest.name)?.substringBefore(' ') ?: ("…" + person.takeLast(4)), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-private val filterSaver = listSaver<CallFilter, String?>(
-    save = { listOf(it.query, it.person, it.app, it.starred.toString(), it.from?.toString(), it.to?.toString()) },
-    restore = { CallFilter(it[0]!!, it[1], it[2], it[3].toBoolean(), it[4]?.let(LocalDate::parse), it[5]?.let(LocalDate::parse)) },
+internal val filterSaver = listSaver<CallFilter, String?>(
+    save = { listOf(it.query, it.app, it.starred.toString(), it.from?.toString(), it.to?.toString()) },
+    restore = { CallFilter(it[0]!!, it[1], it[2].toBoolean(), it[3]?.let(LocalDate::parse), it[4]?.let(LocalDate::parse)) },
 )
 
 /** One quiet row. A filter that is on is filled in, and shows what it is set to. */
 @Composable
-private fun Filters(recordings: List<Recording>, filter: CallFilter, onChange: (CallFilter) -> Unit) {
+internal fun Filters(recordings: List<Recording>, filter: CallFilter, onChange: (CallFilter) -> Unit) {
     var pickDates by rememberSaveable { mutableStateOf(false) }
-    val apps = remember(recordings) { recordings.map { it.app ?: CallFilter.SIM }.distinct().sortedWith(compareBy({ it != CallFilter.SIM }, { it.isEmpty() }, { it })) }
+    val apps = remember(recordings) { recordings.map { it.madeWith }.distinct().sortedWith(compareBy({ it != CallFilter.SIM }, { it.isEmpty() }, { it })) }
     val today = LocalDate.now()
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
@@ -313,6 +341,7 @@ private fun Filters(recordings: List<Recording>, filter: CallFilter, onChange: (
 @Composable
 private fun appName(app: String) = when (app) {
     CallFilter.SIM -> stringResource(R.string.sim_calls)
+    CallFilter.VOICE -> stringResource(R.string.voice_recordings)
     "" -> stringResource(R.string.other_app)
     else -> app
 }
@@ -390,7 +419,7 @@ private fun dayTitle(day: LocalDate): String {
 
 /** The calls of a day hold together as one block, with its outer corners rounder. */
 @Composable
-private fun CallCard(recording: Recording, first: Boolean, last: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun CallCard(recording: Recording, first: Boolean, last: Boolean, copies: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val time = DateUtils.formatDateTime(LocalContext.current, recording.startedAt, DateUtils.FORMAT_SHOW_TIME)
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val touch = remember { MutableInteractionSource() }
@@ -409,14 +438,14 @@ private fun CallCard(recording: Recording, first: Boolean, last: Boolean, modifi
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            VoiceMark(recording.name, recording.bars, recording.symbol, 56.dp, Modifier.flies("face" + recording.id))
+            VoiceMark(recording, 56.dp, Modifier.flies("face" + recording.id))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(recording.title(), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (recording.starred) Icon(painterResource(R.drawable.ic_star), stringResource(R.string.starred), Modifier.size(15.dp), tint = Color(0xFFE0A21B))
                 }
                 Text(
-                    stringResource(R.string.call_details, recording.kind(), time),
+                    if (recording.voice && recording.name == null) time else stringResource(R.string.call_details, recording.kind(), time),
                     style = MaterialTheme.typography.bodyMedium, color = quiet, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -425,7 +454,10 @@ private fun CallCard(recording: Recording, first: Boolean, last: Boolean, modifi
                     Text(stringResource(R.string.silent), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (recording.syncedAt != null) Icon(painterResource(R.drawable.ic_cloud), stringResource(R.string.in_cloud), Modifier.size(14.dp), tint = quiet)
+                    val status by SyncPrefs.status.collectAsStateWithLifecycle()
+                    if (copies || status.kind != null) kept(recording).let {
+                        Icon(painterResource(it.icon), it.text, Modifier.size(16.dp), tint = if (it.safe) Brand.Live else quiet)
+                    }
                     Text(formatDuration(recording.durationMs), style = MaterialTheme.typography.labelMedium, color = quiet)
                 }
             }
@@ -433,7 +465,7 @@ private fun CallCard(recording: Recording, first: Boolean, last: Boolean, modifi
     }
 }
 
-val Recording.symbol get() = if (app != null) R.drawable.ic_app_call else R.drawable.ic_phone
+val Recording.symbol get() = if (voice) R.drawable.ic_mic else if (app != null) R.drawable.ic_app_call else R.drawable.ic_phone
 
 @Composable
 fun SearchField(query: String, modifier: Modifier = Modifier, hint: Int = R.string.search, onChange: (String) -> Unit) = TextField(
@@ -473,33 +505,41 @@ private fun Banner(text: String, button: Int, onClick: () -> Unit) = Surface(
     }
 }
 
-/** The call being recorded right now, with its sound as it comes in. */
+/** What is being recorded right now, with its sound as it comes in. */
 @Composable
-private fun LivePanel(since: Long, modifier: Modifier) {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val levels = remember(since) { mutableStateListOf<Int>().apply { addAll(List(40) { 0 }) } }
-    LaunchedEffect(since) {
+private fun LivePanel(text: String, modifier: Modifier, onClick: (() -> Unit)? = null, elapsed: () -> Long) {
+    val (levels, time) = rememberLive(40, elapsed)
+    Surface(
+        modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp).clip(RoundedCornerShape(32.dp)).clickable(onClick != null) { onClick?.invoke() },
+        shape = RoundedCornerShape(32.dp),
+        color = VoiceTone.deep,
+        contentColor = Color.White,
+    ) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFFFC2B5))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Text(formatDuration(time.value.coerceAtLeast(0)), style = MaterialTheme.typography.headlineMedium)
+                SoundWave(levels, bars = 40, played = Brand.Red, modifier = Modifier.weight(1f).height(44.dp))
+            }
+        }
+    }
+}
+
+/** The last loudness values, ten a second, and the time. */
+@Composable
+fun rememberLive(count: Int, elapsed: () -> Long): Pair<List<Int>, State<Long>> {
+    val levels = remember { mutableStateListOf<Int>().apply { addAll(List(count) { 0 }) } }
+    val time = remember { mutableLongStateOf(elapsed()) }
+    val now by rememberUpdatedState(elapsed)
+    LaunchedEffect(Unit) {
         while (true) {
-            now = System.currentTimeMillis()
+            time.longValue = now()
             levels.removeAt(0)
             levels.add(CallRecorder.level)
             delay(100)
         }
     }
-    Surface(
-        modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-        shape = RoundedCornerShape(32.dp),
-        color = Color(0xFF2A0F0A),
-        contentColor = Color.White,
-    ) {
-        Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
-            Text(stringResource(R.string.recording_now), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFFFC2B5))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                Text(formatDuration((now - since).coerceAtLeast(0)), style = MaterialTheme.typography.headlineMedium)
-                SoundWave(levels, bars = 40, played = Brand.Red, modifier = Modifier.weight(1f).height(44.dp))
-            }
-        }
-    }
+    return levels to time
 }
 
 @Composable

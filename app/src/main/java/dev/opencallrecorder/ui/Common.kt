@@ -132,7 +132,7 @@ fun Mark(modifier: Modifier = Modifier, bars: Color = MaterialTheme.colorScheme.
 }
 
 @Composable
-fun Recording.title(): String = name ?: number ?: when (app) {
+fun Recording.title(): String = name ?: number ?: if (voice) stringResource(R.string.voice_recording) else when (app) {
     null -> stringResource(R.string.unknown_number)
     "" -> stringResource(R.string.app_call)
     else -> stringResource(R.string.named_app_call, app)
@@ -141,6 +141,7 @@ fun Recording.title(): String = name ?: number ?: when (app) {
 /** Which way a SIM call went, or the app of an internet call. */
 @Composable
 fun Recording.kind(): String = when {
+    voice -> stringResource(R.string.voice_recording)
     app == "" -> stringResource(R.string.other_app)
     app != null -> app
     else -> stringResource(if (incoming) R.string.incoming else R.string.outgoing)

@@ -16,5 +16,6 @@ class App : Application() {
         Notifications.createChannels(this)
         Sync.init(this)
         Updates.schedule(this)
+        RecordWidget.refresh(this)
     }
 }

@@ -100,6 +100,7 @@ class CallService : AccessibilityService() {
             tracker.update(CallTracker.State.IDLE, null)
             Prefs.ongoingCall = null
             Notifications.cancelCall(this@CallService)
+            VoiceService.callEnded()
             // An internet call that was on hold may go on.
             heldUntil = System.currentTimeMillis() + 8000
             handler.postDelayed({ if (appCalls.talking && appCalls.inCallMode) startAppCall() }, 3000)
@@ -149,6 +150,7 @@ class CallService : AccessibilityService() {
         if (registered) appCalls.stop()
         CallNames.onNote = null
         stopRecording()
+        VoiceService.callEnded()
         Notifications.cancelCall(this)
         if (registered) {
             unregisterReceiver(phoneState)
@@ -208,6 +210,7 @@ class CallService : AccessibilityService() {
         if (tracker.call?.app == null) return
         stopRecording()
         tracker.endAppCall()
+        VoiceService.callEnded()
         lastNote = null
         Prefs.ongoingCall = null
         Notifications.cancelCall(this)
@@ -217,6 +220,7 @@ class CallService : AccessibilityService() {
 
     private fun onCallStarted() {
         decidedByUser = false
+        VoiceService.callStarted()
         if (!recordIfWanted()) Notifications.show(this, Notifications.CALL_ID, Notifications.notRecording(this))
     }
 

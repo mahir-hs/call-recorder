@@ -14,7 +14,6 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -109,14 +108,14 @@ fun Modifier.gives(touch: InteractionSource, to: Float = 0.95f): Modifier {
 }
 
 enum class Tab(val icon: Int, val label: Int) {
-    CALLS(R.drawable.ic_phone, R.string.calls),
+    CALLS(R.drawable.ic_home, R.string.home),
     STARRED(R.drawable.ic_star, R.string.starred),
     SETTINGS(R.drawable.ic_settings, R.string.settings),
 }
 
 /** Within reach of the thumb. [query] is null while not searching; then the bar turns into the search field. */
 @Composable
-fun FloatingBar(tab: Tab, onTab: (Tab) -> Unit, query: String?, onQuery: (String?) -> Unit, canSearch: Boolean, modifier: Modifier = Modifier) {
+fun FloatingBar(tab: Tab, onTab: (Tab) -> Unit, query: String?, onQuery: (String?) -> Unit, onRecord: () -> Unit, modifier: Modifier = Modifier) {
     val shadow = if (LocalDark.current) 0.dp else 14.dp
     AnimatedContent(
         query != null,
@@ -156,13 +155,11 @@ fun FloatingBar(tab: Tab, onTab: (Tab) -> Unit, query: String?, onQuery: (String
                         Tab.entries.forEach { TabButton(it, it == tab) { onTab(it) } }
                     }
                 }
-                AnimatedVisibility(canSearch, enter = fadeIn() + scaleIn(Springs.bouncy()), exit = fadeOut() + scaleOut()) {
-                    val touch = remember { MutableInteractionSource() }
-                    Surface(
-                        { onQuery("") }, Modifier.size(64.dp).gives(touch, 0.9f), shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary, shadowElevation = shadow, interactionSource = touch,
-                    ) { Box(contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_search, stringResource(R.string.search)) } }
-                }
+                val touch = remember { MutableInteractionSource() }
+                Surface(
+                    onRecord, Modifier.size(64.dp).gives(touch, 0.88f).flies("record", 32.dp), shape = CircleShape,
+                    color = Brand.Record, contentColor = Color.White, shadowElevation = shadow, interactionSource = touch,
+                ) { Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_mic), stringResource(R.string.record), Modifier.size(28.dp)) } }
             }
         }
     }

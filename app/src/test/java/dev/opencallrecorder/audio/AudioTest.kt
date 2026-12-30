@@ -22,6 +22,16 @@ class AudioTest {
     private fun tone(amplitude: Int, seconds: Int = 1) =
         ShortArray(16000 * seconds) { (amplitude * sin(2 * PI * 440 * it / 16000)).toInt().toShort() }
 
+    private fun levels(vararg parts: Pair<Int, Int>) = parts.flatMap { (level, seconds) -> List(seconds * 1000 / Levels.MS) { level.toByte() } }.toByteArray()
+
+    @Test fun findsSilenceButNotQuietVoices() {
+        assertEquals(listOf(2300..4750), Silence.find(levels(120 to 2, 2 to 3, 120 to 2)))
+        // The other person, far from the microphone.
+        assertEquals(emptyList<IntRange>(), Silence.find(levels(120 to 5, 14 to 3, 120 to 5, 2 to 1, 110 to 1, 3 to 1)))
+        assertEquals(emptyList<IntRange>(), Silence.find(levels(3 to 10)))
+        assertEquals(emptyList<IntRange>(), Silence.find(ByteArray(0)))
+    }
+
     private fun ShortArray.peakAtEnd() = takeLast(1600).maxOf { abs(it.toInt()) }
 
     @Test

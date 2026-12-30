@@ -21,18 +21,15 @@
     <string name="problem_silent_text">This phone blocked the microphone during the call. Turn the Open Call Recorder accessibility switch off and on, then try again.</string>
 
     <!-- Recordings -->
-    <string name="calls">Calls</string>
+    <string name="home">Home</string>
+    <string name="recordings">Recordings</string>
     <string name="ready">Ready. Your next call will be recorded.</string>
     <string name="search_hint">Name, number or note</string>
     <string name="no_stars">Nothing starred yet</string>
-    <string name="no_stars_text">Open a call and tap the star to keep it here.</string>
+    <string name="no_stars_text">Open a recording and tap the star to keep it here.</string>
     <string name="no_matches_text">Try another name, app or date.</string>
     <string name="search">Search names, numbers and notes</string>
     <string name="close_search">Close search</string>
-    <plurals name="calls_saved">
-        <item quantity="one">%1$d call saved on this phone</item>
-        <item quantity="other">%1$d calls saved on this phone</item>
-    </plurals>
     <string name="clear_search">Clear search</string>
     <string name="settings">Settings</string>
     <string name="today">Today</string>
@@ -46,10 +43,9 @@
     <string name="silent">Silent</string>
     <string name="call_details">%1$s, %2$s</string>
     <string name="empty_title">No recordings yet</string>
-    <string name="empty_text">Make or answer a call. It appears here when you hang up.</string>
+    <string name="empty_text">Make or answer a call, or tap the red button to record a meeting or an idea.</string>
     <string name="no_matches">No recordings match.</string>
     <string name="starred">Starred</string>
-    <string name="person">Person</string>
     <string name="date">Date</string>
     <string name="sim_calls">Phone calls</string>
     <string name="last_days">Last %1$d days</string>
@@ -57,7 +53,62 @@
     <string name="show">Show</string>
     <string name="show_all">Show all</string>
     <string name="clear_filters">Clear</string>
-    <string name="in_cloud">In the cloud</string>
+    <string name="voice_recordings">Voice recordings</string>
+    <string name="kept_cloud">In your cloud since %1$s</string>
+    <string name="kept_file">In your backup file from %1$s</string>
+    <string name="kept_waiting">Waiting to be copied to your cloud</string>
+    <string name="kept_phone">Only on this phone, not backed up</string>
+
+    <!-- Voice recorder -->
+    <string name="voice_recording">Voice recording</string>
+    <string name="voice_paused">Paused</string>
+    <string name="voice_waits">Paused until your call ends</string>
+    <string name="voice_not_recorded">Voice recording not saved</string>
+    <string name="voice_during_call">Android gives the microphone to your call. Record when it has ended.</string>
+    <string name="voice_no_microphone">Allow the microphone in the app’s permissions to record.</string>
+    <string name="widget_recording">Recording</string>
+    <string name="resume">Resume</string>
+    <string name="quick">Quick recording</string>
+    <string name="add_tile">Add a button to quick settings</string>
+    <string name="add_tile_text">Swipe down from the top of the screen to record.</string>
+    <string name="add_widget">Add a button to the home screen</string>
+    <string name="widget_text">Record with one tap.</string>
+
+    <!-- Person -->
+    <plurals name="recordings_count">
+        <item quantity="one">%1$d call</item>
+        <item quantity="other">%1$d calls</item>
+    </plurals>
+    <string name="talked">%1$s, %2$s in total</string>
+    <string name="call_person">Call</string>
+    <string name="notes">Notes</string>
+    <string name="see_person">All calls with %1$s</string>
+
+    <!-- Backup -->
+    <string name="backup">Backup and restore</string>
+    <string name="backup_row">All recordings and notes in one file</string>
+    <string name="backup_save">Save a backup</string>
+    <string name="backup_save_text">Puts all recordings, names, notes, stars and bookmarks into one file. You choose where it goes, for example Google Drive or a memory card.</string>
+    <string name="backup_restore">Restore a backup</string>
+    <string name="backup_restore_text">Adds what is in the file to this phone. Recordings that are already here stay as they are.</string>
+    <string name="backup_choose_place">Choose where</string>
+    <string name="backup_choose_file">Choose the file</string>
+    <string name="backup_note">The file has no password. Anyone who can open it can listen to your calls. It does not include your settings.</string>
+    <string name="backup_saving">Saving</string>
+    <string name="backup_restoring">Restoring</string>
+    <string name="backup_progress">%1$d of %2$d. Keep the app open.</string>
+    <plurals name="backup_saved">
+        <item quantity="one">Backup saved with %1$d recording</item>
+        <item quantity="other">Backup saved with %1$d recordings</item>
+    </plurals>
+    <plurals name="backup_restored">
+        <item quantity="one">%1$d recording restored</item>
+        <item quantity="other">%1$d recordings restored</item>
+    </plurals>
+    <string name="backup_already">%1$d were already here.</string>
+    <string name="backup_save_failed">The backup could not be saved. Check that there is enough space there.</string>
+    <string name="backup_restore_failed">The file could not be read to the end. Everything before that was restored.</string>
+    <string name="backup_wrong_file">This is not a backup from this app, or it comes from a newer version.</string>
     <string name="recording_now">Recording this call</string>
     <string name="setup_needed">Calls are not being recorded</string>
     <string name="finish_setup">Finish setup</string>
@@ -79,9 +130,7 @@
     <string name="bookmark_hint">What happens here? (optional)</string>
     <string name="edit_bookmark">Edit bookmark</string>
     <string name="note">Note</string>
-    <string name="add_note">Add note</string>
-    <string name="edit_note">Edit note</string>
-    <string name="note_hint">Anything to remember about this call</string>
+    <string name="note_hint">Anything to remember</string>
     <string name="trim">Trim</string>
     <string name="trim_title">Share a part</string>
     <string name="trim_help">Move the wave, then set the start and end.</string>
@@ -96,7 +145,9 @@
     <string name="more">More options</string>
     <string name="back_ten">Back 10 seconds</string>
     <string name="forward_ten">Forward 10 seconds</string>
-    <string name="speed">Playback speed</string>
+    <string name="skip_silence">Skip gaps</string>
+    <string name="skips">Skips %1$s of silence</string>
+    <string name="no_gaps">No long silence here</string>
     <string name="share">Share</string>
     <string name="save_copy">Save a copy</string>
     <string name="delete">Delete</string>
@@ -106,8 +157,6 @@
     <string name="cannot_play">This recording cannot be played.</string>
     <string name="copy_saved">Copy saved</string>
     <string name="copy_failed">The copy could not be saved</string>
-    <string name="yes">Yes</string>
-    <string name="no">No</string>
 
     <!-- Setup -->
     <string name="setup">Setup</string>
@@ -212,8 +261,8 @@
     <string name="syncing">Syncing now</string>
     <string name="all_synced">Everything is synced</string>
     <plurals name="calls_waiting">
-        <item quantity="one">%1$d call waiting</item>
-        <item quantity="other">%1$d calls waiting</item>
+        <item quantity="one">%1$d recording waiting</item>
+        <item quantity="other">%1$d recordings waiting</item>
     </plurals>
     <string name="last_sync">Last sync: %1$s</string>
     <string name="sync_now">Sync now</string>
@@ -222,7 +271,7 @@
     <string name="disconnect_text">New recordings are no longer copied. Those already in the cloud stay there.</string>
     <string name="sync_when">When</string>
     <string name="sync_automatically">Sync</string>
-    <string name="when_after_call">After each call</string>
+    <string name="when_after_call">After each recording</string>
     <string name="when_every">Every few hours</string>
     <string name="when_at_time">At a set time</string>
     <string name="when_manual">Only when I tap Sync now</string>
@@ -240,8 +289,8 @@
     <string name="battery_ok">Battery is not low</string>
     <string name="battery_ok_text">Waits while the battery is nearly empty.</string>
     <string name="sync_what">What to sync</string>
-    <string name="sync_calls">Calls</string>
-    <string name="calls_all">All calls</string>
+    <string name="sync_calls">Recordings</string>
+    <string name="calls_all">All, with voice recordings</string>
     <string name="calls_internet">Internet calls</string>
     <string name="sync_length">Length</string>
     <string name="any_length">Any</string>

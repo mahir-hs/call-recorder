@@ -31,7 +31,7 @@ data class SyncPlan(
             recording.durationMs >= minSeconds * 1000L &&
             when (calls) {
                 SyncCalls.ALL -> true
-                SyncCalls.SIM -> recording.app == null
+                SyncCalls.SIM -> recording.app == null && !recording.voice
                 SyncCalls.INTERNET -> recording.app != null
             } &&
             (!onlyPeople || people.any { it.isOnCall(recording.number, recording.name) })

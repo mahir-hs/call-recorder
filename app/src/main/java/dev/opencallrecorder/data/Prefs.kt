@@ -38,6 +38,11 @@ object Prefs {
         get() = prefs.getBoolean("folder_copy", false)
         set(value) = prefs.edit { putBoolean("folder_copy", value) }
 
+    /** Jump over the parts of a recording where nobody speaks. */
+    var skipSilence: Boolean
+        get() = prefs.getBoolean("skip_silence", false)
+        set(value) = prefs.edit { putBoolean("skip_silence", value) }
+
     /** Ask GitHub once a day whether there is a new version. */
     var checkUpdates: Boolean
         get() = prefs.getBoolean("check_updates", false)

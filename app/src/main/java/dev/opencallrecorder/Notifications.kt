@@ -15,10 +15,12 @@ import dev.opencallrecorder.ui.text
 
 object Notifications {
     const val CALL_ID = 1
+    const val VOICE_ID = 5
     private const val PROBLEM_ID = 2
     private const val SYNC_ID = 3
     private const val UPDATE_ID = 4
     private const val CALL_CHANNEL = "call"
+    private const val VOICE_CHANNEL = "voice"
     private const val PROBLEM_CHANNEL = "problem"
     private const val UPDATE_CHANNEL = "update"
 
@@ -26,6 +28,9 @@ object Notifications {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CALL_CHANNEL, context.getString(R.string.channel_call), NotificationManager.IMPORTANCE_LOW),
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(VOICE_CHANNEL, context.getString(R.string.voice_recording), NotificationManager.IMPORTANCE_LOW),
         )
         manager.createNotificationChannel(
             NotificationChannel(PROBLEM_CHANNEL, context.getString(R.string.channel_problem), NotificationManager.IMPORTANCE_DEFAULT),
@@ -46,6 +51,25 @@ object Notifications {
         .setContentTitle(context.getString(R.string.notification_not_recording))
         .addAction(0, context.getString(R.string.record), action(context, CallService.ACTION_RECORD))
         .build()
+
+    fun voice(context: Context, voice: Voice, elapsedMs: Long): Notification = ongoing(context, VOICE_CHANNEL, MainActivity.VOICE)
+        .setContentTitle(context.getString(if (voice.forCall) R.string.voice_waits else if (voice.paused) R.string.voice_paused else R.string.voice_recording))
+        .setWhen(System.currentTimeMillis() - elapsedMs)
+        .setShowWhen(!voice.paused)
+        .setUsesChronometer(!voice.paused)
+        .setOnlyAlertOnce(true)
+        .addAction(0, context.getString(R.string.stop), voiceAction(context, VoiceService.STOP))
+        .apply {
+            if (!voice.forCall) {
+                val action = if (voice.paused) VoiceService.RESUME else VoiceService.PAUSE
+                addAction(0, context.getString(if (voice.paused) R.string.resume else R.string.pause), voiceAction(context, action))
+            }
+            addAction(0, context.getString(R.string.bookmark), voiceAction(context, VoiceService.BOOKMARK))
+        }
+        .build()
+
+    private fun voiceAction(context: Context, action: String) =
+        PendingIntent.getService(context, 0, VoiceService.intent(context, action), PendingIntent.FLAG_IMMUTABLE)
 
     fun update(context: Context, version: String) = show(
         context,
@@ -81,10 +105,12 @@ object Notifications {
 
     fun cancelCall(context: Context) = NotificationManagerCompat.from(context).cancel(CALL_ID)
 
-    private fun call(context: Context) = NotificationCompat.Builder(context, CALL_CHANNEL)
+    private fun call(context: Context) = ongoing(context, CALL_CHANNEL, null)
+
+    private fun ongoing(context: Context, channel: String, screen: String?) = NotificationCompat.Builder(context, channel)
         .setSmallIcon(R.drawable.ic_record)
         .setOngoing(true)
-        .setContentIntent(openApp(context))
+        .setContentIntent(openApp(context, screen))
         .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
 
     private fun openApp(context: Context, screen: String? = null) = PendingIntent.getActivity(

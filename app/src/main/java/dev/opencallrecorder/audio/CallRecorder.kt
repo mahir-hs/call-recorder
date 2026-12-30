@@ -47,6 +47,15 @@ class CallRecorder(
     @Volatile
     private var stopping = false
 
+    /** While true nothing is recorded and the microphone is free for others. */
+    @Volatile
+    var paused = false
+
+    /** How much has been recorded, without the pauses. */
+    @Volatile
+    var recordedMs = 0L
+        private set
+
     fun finish() {
         stopping = true
     }
@@ -75,6 +84,16 @@ class CallRecorder(
                 var switches = 0
 
                 while (!stopping) {
+                    if (paused) {
+                        microphone?.release()
+                        microphone = null
+                        level = 0
+                        while (paused && !stopping) sleep(50)
+                        if (stopping) break
+                        microphone = reopen()
+                        silentSamples = 0
+                        continue
+                    }
                     val count = microphone!!.read(pcm, 0, pcm.size)
                     val muted = isMutedByAndroid(microphone)
                     val silent = count > 0 && (0 until count).all { pcm[it] == 0.toShort() }
@@ -91,6 +110,7 @@ class CallRecorder(
                         waveform.add(pcm, count)
                         level = (0 until count).maxOf { abs(pcm[it].toInt()) } shr 7
                         encoder.write(pcm, count)
+                        recordedMs = encoder.samples * 1000 / quality.sampleRate
                     }
 
                     // Silence after we have heard something is usually the user pressing mute, so keep the source then.
@@ -115,6 +135,18 @@ class CallRecorder(
                 encoder.close()
             }
         }
+    }
+
+    /** Right after a call the microphone can be busy for a moment. */
+    private fun reopen(): AudioRecord {
+        repeat(8) {
+            try {
+                return openFrom(sourceIndex)
+            } catch (e: IOException) {
+                sleep(300)
+            }
+        }
+        return openFrom(sourceIndex)
     }
 
     /** Opens the first source that works, starting at [first] and wrapping round. */
@@ -149,7 +181,8 @@ class CallRecorder(
 
     private inner class Encoder(private val out: FileOutputStream) {
         private val info = MediaCodec.BufferInfo()
-        private var samples = 0L
+        var samples = 0L
+            private set
         private val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
             val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, quality.sampleRate, 1)
             format.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
@@ -214,7 +247,7 @@ class CallRecorder(
     }
 
     companion object {
-        /** How loud the call being recorded is right now, from 0 to 255. */
+        /** How loud the recording under way is right now, from 0 to 255. */
         @Volatile
         var level = 0
             private set

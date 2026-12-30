@@ -13,6 +13,7 @@ import dev.opencallrecorder.audio.Levels
 import dev.opencallrecorder.audio.M4a
 import dev.opencallrecorder.sync.Sync
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.Executors
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +39,12 @@ data class Recording(
     val bookmarks: List<Bookmark>,
     /** When it was copied to the cloud, or null. */
     val syncedAt: Long?,
+    /** Recorded with the Record button, so it is not a call. */
+    val voice: Boolean = false,
+    /** Who the call was with, whatever the user named the recording. */
+    val caller: String? = name,
+    /** When it was last written to a backup file, or null. */
+    val backedUpAt: Long? = null,
 )
 
 /** A moment in a call that the user marked. */
@@ -93,6 +100,19 @@ object Store {
         })
     }
 
+    fun beginVoice(startedAt: Long) = run {
+        db.insertOrThrow("recordings", null, ContentValues().apply {
+            put("started_at", startedAt)
+            put("incoming", false)
+            put("voice", true)
+        })
+    }
+
+    /** For a recording that is still under way. */
+    fun setLiveBookmarks(startedAt: Long, bookmarks: List<Bookmark>) = run {
+        db.update("recordings", ContentValues().apply { put("bookmarks", Bookmark.toJson(bookmarks)) }, "started_at = ?", arrayOf(startedAt.toString()))
+    }
+
     /** Android often reports the number a moment after the call starts. */
     fun setNumber(startedAt: Long, number: String) = run {
         db.update("recordings", ContentValues().apply { put("number", number) }, "started_at = ?", arrayOf(startedAt.toString()))
@@ -131,6 +151,59 @@ object Store {
         change(recording) { put("bookmarks", Bookmark.toJson(bookmarks)) }
 
     fun setSynced(recording: Recording) = change(recording) { put("synced_at", System.currentTimeMillis()) }
+
+    fun setBackedUp(ids: Collection<Long>) = run {
+        val now = System.currentTimeMillis()
+        db.beginTransaction()
+        try {
+            ids.forEach { db.execSQL("UPDATE recordings SET backed_up_at = ? WHERE started_at = ?", arrayOf(now, it)) }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        reload()
+    }
+
+    /** An empty file to restore a recording into, before [add]. */
+    fun incomingFile(id: Long) = File(folder, "$id.part")
+
+    /**
+     * Adds a restored recording whose sound is in [sound]. Blocks. Returns false if it is already here.
+     * Call [refresh] after the last one.
+     */
+    fun add(recording: Recording, sound: File): Boolean = worker.submit<Boolean> {
+        val target = File(folder, "${recording.id}.m4a")
+        val row = ContentValues().apply {
+            put("started_at", recording.id)
+            put("duration_ms", recording.durationMs)
+            put("number", recording.number)
+            put("name", recording.caller)
+            put("label", recording.name.takeIf { it != recording.caller })
+            put("incoming", recording.incoming)
+            put("source", recording.source)
+            put("heard", recording.heard)
+            put("bars", ByteArray(recording.bars.size) { recording.bars[it].toByte() })
+            put("app", recording.app)
+            put("note", recording.note)
+            put("starred", recording.starred)
+            put("bookmarks", Bookmark.toJson(recording.bookmarks))
+            put("voice", recording.voice)
+            put("backed_up_at", recording.backedUpAt)
+        }
+        db.beginTransaction()
+        try {
+            val added = !target.exists() && db.insertWithOnConflict("recordings", null, row, SQLiteDatabase.CONFLICT_IGNORE) != -1L
+            if (added) {
+                if (!sound.renameTo(target)) throw IOException("Could not keep $target")
+                db.setTransactionSuccessful()
+            }
+            added
+        } finally {
+            db.endTransaction()
+        }
+    }.get()
+
+    fun refresh() = run(::reload)
 
     /** For a new cloud, which has none of the recordings yet. */
     fun forgetSynced() = run {
@@ -179,8 +252,8 @@ object Store {
             return false
         }
         values.put("duration_ms", duration)
-        val appCall = db.rawQuery("SELECT 1 FROM recordings WHERE started_at = ? AND app IS NOT NULL", key).use { it.count > 0 }
-        if (!appCall) {
+        val simCall = db.rawQuery("SELECT 1 FROM recordings WHERE started_at = ? AND app IS NULL AND voice = 0", key).use { it.count > 0 }
+        if (simCall) {
             val number = number(startedAt)
             values.put("number", number)
             values.put("name", number?.let { CallInfo.contactName(app, it) })
@@ -194,10 +267,11 @@ object Store {
     /** The recording itself is already safe, so a failed copy is only logged. */
     private fun copyToFolder(startedAt: Long, file: File) {
         if (Build.VERSION.SDK_INT < 29 || !Prefs.folderCopy) return
+        val voice = db.rawQuery("SELECT 1 FROM recordings WHERE started_at = ? AND voice = 1", arrayOf(startedAt.toString())).use { it.count > 0 }
         val title = db.rawQuery("SELECT name, number, app FROM recordings WHERE started_at = ?", arrayOf(startedAt.toString()))
             .use { c -> c.map { row -> (0..2).firstNotNullOfOrNull { row.getString(it)?.takeIf(String::isNotBlank) } } }.firstOrNull()
         try {
-            PhoneFolder.copy(app, file, title ?: "Call", startedAt)
+            PhoneFolder.copy(app, file, title ?: if (voice) "Voice recording" else "Call", startedAt)
         } catch (e: Exception) {
             Log.e(TAG, "Could not copy to the phone's folder", e)
         }
@@ -217,7 +291,7 @@ object Store {
     private fun reload() {
         _recordings.value = db.rawQuery(
             "SELECT started_at, duration_ms, number, COALESCE(label, name), incoming, source, heard, both_voices, bars, app, " +
-                "note, starred, bookmarks, synced_at " +
+                "note, starred, bookmarks, synced_at, voice, name, backed_up_at " +
                 "FROM recordings WHERE duration_ms IS NOT NULL ORDER BY started_at DESC",
             null,
         ).use { cursor ->
@@ -238,6 +312,9 @@ object Store {
                     starred = it.getInt(11) == 1,
                     bookmarks = it.getString(12)?.let(Bookmark::fromJson).orEmpty(),
                     syncedAt = if (it.isNull(13)) null else it.getLong(13),
+                    voice = it.getInt(14) == 1,
+                    caller = it.getString(15),
+                    backedUpAt = if (it.isNull(16)) null else it.getLong(16),
                 )
             }
         }
@@ -255,7 +332,7 @@ object Store {
         }
     }
 
-    private class Helper(context: Context) : SQLiteOpenHelper(context, "recordings.db", null, 3) {
+    private class Helper(context: Context) : SQLiteOpenHelper(context, "recordings.db", null, 4) {
         override fun onCreate(db: SQLiteDatabase) = db.execSQL(
             """CREATE TABLE recordings (
                 started_at INTEGER PRIMARY KEY,
@@ -272,7 +349,9 @@ object Store {
                 note TEXT,
                 starred INTEGER NOT NULL DEFAULT 0,
                 bookmarks TEXT,
-                synced_at INTEGER
+                synced_at INTEGER,
+                voice INTEGER NOT NULL DEFAULT 0,
+                backed_up_at INTEGER
             )""",
         )
 
@@ -280,6 +359,7 @@ object Store {
             val added = buildList {
                 if (oldVersion < 2) add("app TEXT")
                 if (oldVersion < 3) addAll(listOf("label TEXT", "note TEXT", "starred INTEGER NOT NULL DEFAULT 0", "bookmarks TEXT", "synced_at INTEGER"))
+                if (oldVersion < 4) addAll(listOf("voice INTEGER NOT NULL DEFAULT 0", "backed_up_at INTEGER"))
             }
             added.forEach { db.execSQL("ALTER TABLE recordings ADD COLUMN $it") }
         }
