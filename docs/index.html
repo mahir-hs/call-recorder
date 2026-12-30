@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Open Call Recorder: free call recording for Android</title>
-<meta name="description" content="Records your calls automatically and keeps them on your Android phone. Free, open source, no ads, no account, and offline unless you turn on cloud sync.">
+<meta name="description" content="Records your calls automatically, and meetings when you ask, and keeps them on your Android phone. Free, open source, no ads, no account, and offline unless you turn on cloud sync.">
 <meta name="theme-color" content="#0d4a3a">
 <meta property="og:title" content="Open Call Recorder">
 <meta property="og:description" content="Records your calls automatically and keeps them on your phone. Free and open source.">
@@ -26,7 +26,7 @@
   </nav>
   <div class="pitch">
     <h1>Pick up.<br>It’s already recording.</h1>
-    <p>Open Call Recorder saves your phone calls automatically and keeps them on your Android phone. No ads, no account, no subscription.</p>
+    <p>Open Call Recorder saves your phone calls automatically and keeps them on your Android phone. It records meetings and ideas too. No ads, no account, no subscription.</p>
     <a class="button" href="https://github.com/mahir-hs/call-recorder/releases/latest/download/open-call-recorder.apk" data-goatcounter-click="call-recorder-download-top" data-goatcounter-title="Call Recorder: Download button, top">Download for Android</a>
     <small>Free and open source. 2.2 MB, for Android 8 or newer.</small>
   </div>
@@ -57,20 +57,43 @@
 
 <section class="app" aria-labelledby="a">
   <div>
-    <h2 id="a">Your calls go nowhere unless you share them</h2>
+    <h2 id="a">Every call, easy to go back to</h2>
     <ul>
-      <li><strong>Offline until you say so</strong>The app goes online only for cloud sync and update checks. Both are off until you turn them on.</li>
-      <li><strong>Your own cloud, your schedule</strong>Copy recordings to your own WebDAV cloud, such as Nextcloud, after each call or at a time you pick.</li>
-      <li><strong>Find the exact moment</strong>Zoom into the sound, bookmark it, and share just that part.</li>
       <li><strong>SIM and internet calls</strong>Phone calls, WhatsApp, Messenger, Instagram and more, saved by themselves with the person’s name.</li>
       <li><strong>You choose who</strong>Record everyone, or only the people you pick.</li>
+      <li><strong>A page for each person</strong>Tap a face to see all your calls with them, and every note you made.</li>
+      <li><strong>Skip the gaps</strong>The player jumps over long silence and shows how much time that saves.</li>
+      <li><strong>Find the exact moment</strong>Zoom into the sound, bookmark it, and share just that part.</li>
       <li><strong>Lifts quiet voices</strong>The other person is made louder when the microphone hears them faintly.</li>
-      <li><strong>Holds on if it’s interrupted</strong>If Android closes the app during a call, what was recorded is kept and recording picks up again.</li>
     </ul>
   </div>
   <div class="pair">
-    <div class="screen"><img src="img/list.webp" alt="List of recorded calls with names, times and lengths" width="640" height="1174" loading="lazy"></div>
-    <div class="screen"><img src="img/player.webp" alt="A recording open in the player, with its sound wave" width="640" height="1226" loading="lazy"></div>
+    <div class="screen"><img src="img/person.webp" alt="A person’s page, with their notes and calls" width="640" height="1190" loading="lazy"></div>
+    <div class="screen"><img src="img/player.webp" alt="A recording playing with Skip gaps on, and a line saying it skips 6 seconds of silence" width="640" height="1226" loading="lazy"></div>
+  </div>
+</section>
+
+<section class="memo" aria-labelledby="m">
+  <div>
+    <h2 id="m">Not on a call? Press the red button.</h2>
+    <p>Record a meeting or an idea too. Pause when you like, and bookmark the parts you’ll want again. If a call comes in, the recorder pauses by itself and goes on afterwards.</p>
+    <canvas id="memo" role="img" aria-label="A meeting being recorded. It pauses during a call, then goes on."></canvas>
+    <p><strong>One tap to start</strong>Add a record button to your home screen or your quick settings.</p>
+  </div>
+  <div class="screen"><img src="img/voice.webp" alt="A voice recording under way, with buttons to bookmark, stop and pause" width="640" height="1226" loading="lazy"></div>
+</section>
+
+<section class="app keep" aria-labelledby="k">
+  <div class="screen"><img src="img/list.webp" alt="List of recordings. A small cloud next to each one shows whether it is backed up" width="640" height="1226" loading="lazy"></div>
+  <div>
+    <h2 id="k">Your recordings go nowhere unless you send them</h2>
+    <ul>
+      <li><strong>Offline until you say so</strong>The app goes online only for cloud sync and update checks. Both are off until you turn them on.</li>
+      <li><strong>Your own cloud, your schedule</strong>Copy recordings to your own WebDAV cloud, such as Nextcloud, after each call or at a time you pick.</li>
+      <li><strong>See what’s backed up</strong>Every recording shows whether it has a copy or is only on this phone.</li>
+      <li><strong>Everything in one file</strong>Save all recordings, names, notes, stars and bookmarks, and restore them on another phone. The file has no password, so keep it somewhere only you can open.</li>
+      <li><strong>Holds on if it’s interrupted</strong>If Android closes the app during a call, what was recorded is kept and recording picks up again.</li>
+    </ul>
   </div>
 </section>
 

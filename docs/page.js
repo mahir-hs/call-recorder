@@ -129,6 +129,32 @@ const fit = (c) => { const d = Math.min(devicePixelRatio, 2), r = c.getBoundingC
   draw(); document.fonts.ready.then(draw);
 }
 
+// A meeting being recorded. It waits while a call comes in, then goes on.
+{
+  const canvas = document.getElementById('memo'), from = .4, to = .66, mark = .2; let [ctx, W, H] = fit(canvas), at = still ? 1 : 0;
+  const draw = () => {
+    ctx.clearRect(0, 0, W, H);
+    const gap = W < 600 ? 9 : 12, n = Math.floor(W / gap), mid = H / 2; ctx.lineCap = 'round'; ctx.lineWidth = gap * .5;
+    for (let i = 0; i < n; i++) {
+      const u = i / n, x = i * gap + gap / 2, call = u >= from && u < to, on = u <= at;
+      const v = call ? 0 : Math.abs(Math.sin(u * 61) * Math.sin(u * 23 + 1)) * .75 + Math.abs(Math.sin(i * 2.4)) * .25;
+      ctx.strokeStyle = call ? '#ffb3a3' : '#ff6b52'; ctx.globalAlpha = on ? 1 : .25;
+      const s = on ? Math.max(.5, v * (mid - 44) * Math.min(1, (at - u) * 25 + (at === 1 ? 1 : 0))) : .5;
+      ctx.beginPath(); ctx.moveTo(x, mid - s); ctx.lineTo(x, mid + s); ctx.stroke();
+    }
+    const say = (t, u, y, c) => { ctx.globalAlpha = Math.max(0, Math.min(1, at === 1 ? 1 : (at - u) * 14)); ctx.fillStyle = c; ctx.fillText(t, u * W, y); };
+    ctx.font = '600 ' + (W < 600 ? 14 : 16) + 'px Onest, sans-serif';
+    say('Your meeting', 0, 18, '#fff'); ctx.textAlign = 'center'; say('A call: paused', (from + to) / 2, H - 11, '#ffb3a3'); ctx.textAlign = 'left'; say('Goes on by itself', to, 18, '#fff');
+    if (at > mark) { ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; const x = Math.round(mark * n) * gap - gap / 2, y = H - 26; ctx.beginPath(); ctx.moveTo(x - 7, y); ctx.lineTo(x + 7, y); ctx.lineTo(x + 7, y + 19); ctx.lineTo(x, y + 13); ctx.lineTo(x - 7, y + 19); ctx.fill(); }
+  };
+  if (!still) {
+    let began = 0; const loop = (now) => { began ||= now; at = Math.min(1, (now - began) / 5200); draw(); if (at < 1) requestAnimationFrame(loop); };
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); requestAnimationFrame(loop); } }, { threshold: .6 }); io.observe(canvas);
+  }
+  addEventListener('resize', () => { [ctx, W, H] = fit(canvas); draw(); });
+  draw(); document.fonts.ready.then(draw);
+}
+
 // The same cord winds down past the install steps as you scroll.
 {
   const line = document.getElementById('line'), svg = document.getElementById('coil'), path = svg.firstElementChild; let len = 0;
